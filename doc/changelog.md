@@ -6,7 +6,7 @@
 
 #### Books in Several Versions
 * An EPUB that holds more than one version of its text, such as a novel and its translation, or a Bible in several, opens in the version for your language. `F8` and `Shift+F8` go to the next and previous version and keep you at the same passage, and `Ctrl+F8` (`Cmd+F8` on macOS) lists them all. Paperback remembers the version you choose, and your bookmarks and notes come along to each one.
-* On iOS and Android, these books open in your phone's language.
+* On iOS and Android, these books open in your phone's language, and Versions, in More options, lists the others. In Listen, swipe up or down on the version above the Book progress slider to change it. In Read on iOS, flick left or right with three fingers.
 
 #### Android
 * A new look, in Paperback's own colors, with a warm Paper Page and a choice of serif font for book text.
@@ -17,6 +17,10 @@
 #### Math
 * Show math as, in the Documents tab of Settings, and in Settings on iOS and Android, writes formulas as AsciiMath, plain words, Nemeth braille, or Unified English Braille. Read aloud always says them in words.
 * On iOS and Android, tapping a formula, or the Show Formula action, opens it on its own.
+
+#### Page Numbers and Lists
+* On Windows, macOS, and Linux, EPUB, DAISY, and PDF books that number their own pages, usually as the printed book does, use those numbers when you move by page, and in Go to Page, Elements, and Find All. Go to Page takes numbers like `xii` too.
+* Elements shows the lists an EPUB has of its own, such as its illustrations or maps.
 
 #### Reading and Selecting
 * `F6` selects more each time you press it: the word, sentence, line, paragraph, page, and then the whole document. `Shift+F6` goes back a step, and `Ctrl+F6` reads the selection. On macOS and Linux there is no line step.
@@ -32,8 +36,13 @@
 * On Windows, 32-bit SAPI 5 voices are listed with the others under SAPI 5. Each voice's name says whether it's 32-bit or 64-bit, and a check box hides the 32-bit voices that also have a 64-bit version.
 
 #### Braille
+* Export to Braille, in File > Export, and in Export on iOS and Android, makes a BRF file for an embosser or a braille display. You choose the braille code, the size of the page, and whether pages are numbered.
+* Export to eBraille, in the same places, makes an eBraille book with the document's headings, links, tables, and page numbers.
 * English braille books open in the code they're written in, EBAE or UEB. If Paperback gets one wrong, choose its code in View > Braille Code.
 * Bold, italic, and underlining in braille books are shown, and kept in HTML and Markdown exports.
+
+#### Scanning
+* Scan More, under the text of a document you scanned with Paperback, adds pages to it, even after you've saved it and opened it again. File > Scan More Pages does the same.
 
 #### Scribe for Documents
 * The status bar shows how much of a PDF has been converted.
@@ -55,14 +64,18 @@
 
 #### pb
 * `--lines` and `--percent` convert only part of a document, as `--pages` does.
+* `--format brf` and `--format ebraille` convert documents to braille, and `--braille-table` chooses the braille code.
 * `--language` chooses which version of a book to convert, for one that holds versions in several languages.
 
 ### Changed
 * Documents open in the background, so Paperback no longer freezes on a big one. A slow one shows a window with a Cancel button. At startup, the document you read last opens first.
 * Changing a setting, or a file that changes on disk, no longer freezes Paperback while it reads your documents again.
 * On macOS, Settings is a native preferences window. Each change applies as you make it, and you can leave the window open while you read.
+* While you scan, the buttons are under the document's text, and new pages are added without moving you, so you can read the first pages while the rest are scanned.
 * Dialog buttons say what they do, such as Go, Open, Save, or Start, instead of OK. On macOS, the Table of Contents has no buttons, and dialogs that only had a Close button have lost it: `Return` goes to an entry, and `Escape` closes.
 * On Windows, menus show each shortcut as your keyboard layout has it.
+* On Windows, the shortcut that shows or hides Paperback can be a letter on a keyboard layout without Latin letters, such as a Russian one.
+* The `*` and `+` on the numeric keypad can be used in shortcuts.
 * A shortcut that needs an open document says so when there is none, instead of doing nothing.
 * Headings have more space above them, and the reading view has wider margins.
 * Line drawings with no background are drawn light on a dark page, on Windows, macOS, and iOS.
@@ -77,6 +90,9 @@
 * A damaged document that used to close Paperback now only fails to open.
 * Paperback no longer stays running after its window closes for an update while a dialog is open.
 * Long PDFs with many pictures open much faster.
+* All Documents no longer takes half a minute to open when some of your documents are on a network drive that's disconnected.
+* Your settings, bookmarks, and reading positions are less likely to be lost if the computer loses power.
+* Opening a document no longer contacts another computer on the network just because the document names a file there.
 
 #### Documents
 * Audible books in xHE-AAC, and some other Audible M4B files, play instead of staying silent.
@@ -89,6 +105,7 @@
 #### macOS
 * VoiceOver no longer makes Paperback stop responding in books with many links.
 * Titles in the Table of Contents and Elements can no longer be edited by accident.
+* A shortcut with both Command and Control keeps both when you choose OK.
 
 #### iOS and Android
 * The table of contents shows a book's chapters right away when they're all under one entry.
