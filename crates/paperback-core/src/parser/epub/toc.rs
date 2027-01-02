@@ -113,34 +113,37 @@ pub(super) fn parse_nav_list(
 	items
 }
 
+/// An item without a link of its own, such as the name of a group, is where its first child is.
 pub(super) fn parse_nav_item(
 	item_node: Node<'_, '_>,
 	current_path: &str,
 	sections: &[SectionMeta],
 	id_positions: &HashMap<String, DocPos>,
 ) -> Option<TocItem> {
-	let link_node = item_node
+	let is_list = |node: &Node| matches!(node.tag_name().name(), "ol" | "ul");
+	let own = || item_node.children().filter(|child| !is_list(child)).flat_map(|child| child.descendants());
+	let link = own().filter(|node| node.tag_name().name() == "a").find_map(|link| {
+		let href = link.attribute("href").or_else(|| link.attribute(("http://www.w3.org/1999/xlink", "href")))?;
+		Some((link, href))
+	});
+	let children: Vec<TocItem> = item_node
 		.children()
-		.find(|child| child.node_type() == NodeType::Element && child.tag_name().name() == "a")
-		.or_else(|| {
-			item_node.descendants().find(|desc| desc.node_type() == NodeType::Element && desc.tag_name().name() == "a")
-		})?;
-	let href = link_node.attribute("href").or_else(|| link_node.attribute(("http://www.w3.org/1999/xlink", "href")))?;
-	let text = extract_link_text(link_node);
-	if text.is_empty() {
-		return None;
-	}
-	let reference = resolve_href(current_path, href);
-	let offset = compute_nav_offset(&reference, sections, id_positions);
-	let mut item = TocItem::new(text, reference, offset);
-	for child in item_node.children() {
-		if child.node_type() != NodeType::Element {
-			continue;
+		.filter(is_list)
+		.flat_map(|list| parse_nav_list(list, current_path, sections, id_positions))
+		.collect();
+	let mut item = if let Some((link, href)) = link {
+		let text = extract_link_text(link);
+		if text.is_empty() {
+			return None;
 		}
-		if child.tag_name().name() == "ol" || child.tag_name().name() == "ul" {
-			item.children.extend(parse_nav_list(child, current_path, sections, id_positions));
-		}
-	}
+		let reference = resolve_href(current_path, href);
+		let offset = compute_nav_offset(&reference, sections, id_positions);
+		TocItem::new(text, reference, offset)
+	} else {
+		let text: String = own().filter(Node::is_text).filter_map(|node| node.text()).collect();
+		TocItem::new(trim_string(&collapse_whitespace(&text)), String::new(), children.first()?.offset)
+	};
+	item.children = children;
 	Some(item)
 }
 

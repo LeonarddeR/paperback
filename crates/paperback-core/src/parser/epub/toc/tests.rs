@@ -60,3 +60,33 @@ fn returns_zero_when_nothing_matches() {
 	let offset = compute_nav_offset("nowhere/missing.xhtml", &sections(), &HashMap::new());
 	assert_eq!(offset, 0);
 }
+
+#[rstest]
+#[case("<span>Part One</span>")]
+#[case("<span> Part\n One </span>")]
+fn a_group_without_a_link_keeps_its_name(#[case] label: &str) {
+	let list = format!(
+		r#"<ol><li>{label}<ol><li><a href="chapter1.xhtml">Chapter 1</a></li><li><a href="chapter2.xhtml">Chapter 2</a></li></ol></li></ol>"#
+	);
+	let document = XmlDocument::parse(&list).expect("a list");
+	let items = parse_nav_list(document.root_element(), "OEBPS/nav.xhtml", &sections(), &HashMap::new());
+	assert_eq!(items.len(), 1);
+	assert_eq!(items[0].name, "Part One");
+	assert_eq!(items[0].children.iter().map(|item| item.name.as_str()).collect::<Vec<_>>(), ["Chapter 1", "Chapter 2"]);
+}
+
+#[rstest]
+fn a_group_without_a_link_goes_to_its_first_item() {
+	let list = r#"<ol><li><span>Part Two</span><ol><li><a href="chapter2.xhtml">Chapter 2</a></li></ol></li></ol>"#;
+	let document = XmlDocument::parse(list).expect("a list");
+	let items = parse_nav_list(document.root_element(), "OEBPS/nav.xhtml", &sections(), &HashMap::new());
+	assert_eq!((items[0].name.as_str(), items[0].offset.get()), ("Part Two", 100));
+}
+
+#[rstest]
+fn a_link_inside_other_markup_is_still_an_items_own() {
+	let list = r#"<ol><li><p><a href="chapter2.xhtml">Chapter 2</a></p></li></ol>"#;
+	let document = XmlDocument::parse(list).expect("a list");
+	let items = parse_nav_list(document.root_element(), "OEBPS/nav.xhtml", &sections(), &HashMap::new());
+	assert_eq!((items[0].name.as_str(), items[0].offset.get()), ("Chapter 2", 100));
+}
