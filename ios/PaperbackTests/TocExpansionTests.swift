@@ -20,4 +20,15 @@ final class TocExpansionTests: XCTestCase {
 	func testTheActiveEntrysBranchStartsExpanded() {
 		XCTAssertEqual([1, 2], initiallyExpanded(at: 3, in: toc(0, 0, 1, 2)))
 	}
+
+	func testATreesLevelsFollowFromItsParents() {
+		let parents: [Int32] = [-1, 0, 1, 0, -1]
+		let items = parents.enumerated().map {
+			HeadingTreeItemFfi(offset: .init($0.offset * 10), text: "Item \($0.offset)", parentIndex: $0.element)
+		}
+		let entries = tocEntries(of: HeadingTreeFfi(items: items, closestIndex: -1))
+		XCTAssertEqual([0, 1, 2, 1, 0], entries.map(\.level))
+		XCTAssertEqual(items.map(\.text), entries.map(\.title))
+		XCTAssertEqual(items.map(\.offset), entries.map(\.position))
+	}
 }

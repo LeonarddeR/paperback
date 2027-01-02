@@ -4,13 +4,15 @@ struct ElementsView: View {
 	@Environment(AppViewModel.self) private var viewModel
 	@Environment(\.dismiss) private var dismiss
 	@State private var tab = 0
+	private let firstListTab = 2
 
 	var body: some View {
 		Group {
 			if let session = viewModel.activeSession {
 				let headings = session.getHeadingTreeFfi(position: viewModel.reading.ttsPosition)
 				let links = session.getLinkListFfi(position: viewModel.reading.ttsPosition)
-				if headings.items.isEmpty && links.items.isEmpty {
+				let lists = session.getNavListsFfi(position: viewModel.reading.ttsPosition)
+				if headings.items.isEmpty && links.items.isEmpty && lists.isEmpty {
 					emptyView
 				} else {
 					VStack(spacing: 0) {
@@ -20,6 +22,11 @@ struct ElementsView: View {
 							Text(t("Headings")).tag(0)
 							// TRANSLATORS: Tab showing the document's list of links
 							Text(t("Links")).tag(1)
+							ForEach(lists.indices, id: \.self) { index in
+								// TRANSLATORS: Placeholder text shown in the elements list when a document element has no text content
+								Text(lists[index].name.isEmpty ? t("Untitled") : lists[index].name)
+									.tag(firstListTab + index)
+							}
 						}
 						.pickerStyle(.wheel)
 						.labelsHidden()
@@ -33,6 +40,13 @@ struct ElementsView: View {
 									Text(item.text)
 								}
 							}
+						} else if lists.indices.contains(tab - firstListTab) {
+							let tree = lists[tab - firstListTab].tree
+							TocTree(
+								entries: tocEntries(of: tree), activeIndex: max(0, Int(tree.closestIndex)),
+								movesFocus: false
+							)
+							.id(tab)
 						} else {
 							List(links.items, id: \.offset) { item in
 								Button {

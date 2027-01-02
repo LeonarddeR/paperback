@@ -346,6 +346,14 @@ pub struct HeadingTreeFfi {
 	pub closest_index: i32,
 }
 
+/// One of the lists a book has of its own. `name` is empty when the book gives it none.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Debug, Clone)]
+pub struct NavListFfi {
+	pub name: String,
+	pub tree: HeadingTreeFfi,
+}
+
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[derive(Debug, Clone)]
 pub struct LinkListItemFfi {

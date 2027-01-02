@@ -1,5 +1,6 @@
 use super::{
-	DocumentSession, HeadingTreeFfi, HeadingTreeItemFfi, LinkAction, LinkActivationResult, LinkListFfi, LinkListItemFfi,
+	DocumentSession, HeadingTreeFfi, HeadingTreeItemFfi, LinkAction, LinkActivationResult, LinkListFfi,
+	LinkListItemFfi, NavListFfi,
 };
 use crate::{
 	config::ConfigManager,
@@ -14,15 +15,13 @@ use crate::{
 impl DocumentSession {
 	#[must_use]
 	pub fn get_heading_tree_ffi(&self, position: DocPos) -> HeadingTreeFfi {
-		let tree = self.heading_tree(position);
-		HeadingTreeFfi {
-			items: tree
-				.items
-				.into_iter()
-				.map(|i| HeadingTreeItemFfi { offset: i.offset, text: i.text, parent_index: i.parent_index })
-				.collect(),
-			closest_index: tree.closest_index,
-		}
+		tree_ffi(self.heading_tree(position))
+	}
+
+	#[must_use]
+	pub fn get_nav_lists_ffi(&self, position: DocPos) -> Vec<NavListFfi> {
+		let lists = self.nav_lists(position).into_iter();
+		lists.map(|list| NavListFfi { name: list.name, tree: tree_ffi(list.tree) }).collect()
 	}
 
 	#[must_use]
@@ -221,6 +220,16 @@ impl DocumentSession {
 		};
 		let lists = self.handle.document().nav_lists.iter();
 		lists.map(|list| ffi::NavListTree { name: list.name.clone(), tree: tree(&list.items) }).collect()
+	}
+}
+
+fn tree_ffi(tree: ffi::HeadingTree) -> HeadingTreeFfi {
+	let items = tree.items.into_iter();
+	HeadingTreeFfi {
+		items: items
+			.map(|i| HeadingTreeItemFfi { offset: i.offset, text: i.text, parent_index: i.parent_index })
+			.collect(),
+		closest_index: tree.closest_index,
 	}
 }
 

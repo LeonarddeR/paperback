@@ -38,9 +38,10 @@ struct TocView: View {
 	}
 }
 
-private struct TocTree: View {
+struct TocTree: View {
 	let entries: [TocEntry]
 	let activeIndex: Int
+	let movesFocus: Bool
 	@Environment(AppViewModel.self) private var viewModel
 	@Environment(\.dismiss) private var dismiss
 	@State private var expanded: Set<Int>
@@ -48,9 +49,10 @@ private struct TocTree: View {
 	private let chevronWidth: CGFloat = 24
 	private let indentPerLevel: CGFloat = 16
 
-	init(entries: [TocEntry], activeIndex: Int) {
+	init(entries: [TocEntry], activeIndex: Int, movesFocus: Bool = true) {
 		self.entries = entries
 		self.activeIndex = activeIndex
+		self.movesFocus = movesFocus
 		_expanded = State(initialValue: initiallyExpanded(at: activeIndex, in: entries))
 	}
 
@@ -61,6 +63,7 @@ private struct TocTree: View {
 			}
 			.onAppear {
 				proxy.scrollTo(activeIndex, anchor: .center)
+				guard movesFocus else { return }
 				// Same delay as sheetAccessibilityFocus, so the push has settled before VoiceOver moves.
 				DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
 					focusedIndex = activeIndex
@@ -159,6 +162,18 @@ private struct TocTree: View {
 
 	private func toggle(_ index: Int) {
 		expanded.formSymmetricDifference([index])
+	}
+}
+
+/// The items of `tree`, each with the level that follows from its parents.
+func tocEntries(of tree: HeadingTreeFfi) -> [TocEntry] {
+	var levels: [Int32] = []
+	for item in tree.items {
+		levels.append(item.parentIndex < 0 ? 0 : levels[Int(item.parentIndex)] + 1)
+	}
+	return zip(tree.items, levels).map { item, level in
+		// TRANSLATORS: Placeholder text shown in the elements list when a document element has no text content
+		TocEntry(title: item.text.isEmpty ? t("Untitled") : item.text, position: item.offset, level: level)
 	}
 }
 

@@ -35,8 +35,8 @@ pub use crate::{
 	session::{
 		AudioClipFfi, AudioCursorFfi, AudioPointFfi, ChapterProgressFfi, DocumentError, DocumentSession,
 		DocumentStatsFfi, HeadingTreeFfi, HeadingTreeItemFfi, LineMarker, LinkAction, LinkActivationResult,
-		LinkListFfi, LinkListItemFfi, SearchOptionsFfi, SearchResultFfi, SegmentDirectionFfi, SegmentTypeFfi,
-		StatusInfo, TextSegmentFfi, TocEntry, WHOLE_DOCUMENT_LEN, WINDOW_LEN,
+		LinkListFfi, LinkListItemFfi, NavListFfi, SearchOptionsFfi, SearchResultFfi, SegmentDirectionFfi,
+		SegmentTypeFfi, StatusInfo, TextSegmentFfi, TocEntry, WHOLE_DOCUMENT_LEN, WINDOW_LEN,
 	},
 };
 
