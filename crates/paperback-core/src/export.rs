@@ -4,6 +4,7 @@ pub mod ebraille;
 pub mod html;
 pub mod markdown;
 mod transcriber;
+mod wrapped_lines;
 
 use std::borrow::Cow;
 

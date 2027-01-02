@@ -1,10 +1,12 @@
+use std::borrow::Cow;
+
 use anyhow::Result;
 use braille_kit::cell::is_cell;
 
 use super::{DocumentError, DocumentSession};
 use crate::{
 	config::ConfigManager,
-	document::ParseSettings,
+	document::{DocumentHandle, ParseSettings},
 	export::{
 		brf::{self, Brf, BrfOptions},
 		ebraille::{self, BookDetail, BookDetails, Ebraille, EbrailleOptions},
@@ -26,7 +28,7 @@ impl DocumentSession {
 	/// Returns an error if a braille book can't be read again, or [`brf::render`] can't write with the table.
 	pub fn to_brf(&self, forced_extension: &str, options: &BrfOptions) -> Result<Brf> {
 		if !self.is_from_braille() || self.shows_braille() {
-			return brf::render(&self.handle, options);
+			return brf::render(&self.for_braille(), options);
 		}
 		brf::render(&self.in_braille(forced_extension)?.handle, options)
 	}
@@ -44,9 +46,17 @@ impl DocumentSession {
 	/// Returns an error if a braille book can't be read again, or [`ebraille::render`] can't write the publication.
 	pub fn to_ebraille(&self, forced_extension: &str, options: &EbrailleOptions) -> Result<Ebraille> {
 		if !self.is_from_braille() || self.shows_braille() {
-			return ebraille::render(&self.handle, options);
+			return ebraille::render(&self.for_braille(), options);
 		}
 		ebraille::render(&self.in_braille(forced_extension)?.handle, options)
+	}
+
+	/// The document as shown, except that plain text keeps its blank lines, which tell its paragraphs apart once their lines are joined.
+	fn for_braille(&self) -> Cow<'_, DocumentHandle> {
+		match &self.display.parsed {
+			Some(parsed) if parsed.is_plain_text => Cow::Owned(DocumentHandle::new(parsed.clone())),
+			_ => Cow::Borrowed(&self.handle),
+		}
 	}
 
 	fn shows_braille(&self) -> bool {

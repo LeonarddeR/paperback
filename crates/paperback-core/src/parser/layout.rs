@@ -8,9 +8,9 @@ pub(in crate::parser) mod running;
 mod toc;
 
 pub(in crate::parser) use columns::read_by_columns;
-pub(crate) use line::keeps_line_end_hyphen;
 use line::median_line_font_size;
 pub(in crate::parser) use line::{COORDINATE_EPSILON, Line, restore_reading_order, sorted_median};
+pub(crate) use line::{is_cjk, keeps_line_end_hyphen};
 pub(in crate::parser) use links::{PendingLink, place_links};
 pub(in crate::parser) use paragraphs::split_lines;
 use paragraphs::{join_column_paragraphs, join_paragraphs};

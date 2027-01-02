@@ -5,7 +5,10 @@ use anyhow::Result;
 use rayon::prelude::*;
 
 use self::pages::{Block, Setting};
-use super::transcriber::{self, Coverage, Spacing, Transcriber};
+use super::{
+	transcriber::{self, Coverage, Spacing, Transcriber},
+	wrapped_lines,
+};
 use crate::{
 	document::{DocLen, DocPos, DocumentBuffer, DocumentHandle, Marker, MarkerType, is_heading_marker},
 	parser::{braille::DEFAULT_TABLE, convert::block_spans::LINE_BREAK},
@@ -50,6 +53,8 @@ pub struct Brf {
 ///
 /// Returns an error if the table can't be read, or writes eight-dot braille, which a Braille Ready File can't hold.
 pub fn render(doc: &DocumentHandle, options: &BrfOptions) -> Result<Brf> {
+	let joined = wrapped_lines::joined(doc);
+	let doc = joined.as_ref().unwrap_or(doc);
 	let buffer = &doc.document().buffer;
 	let transcriber = Transcriber::new(options.table, &buffer.content)?;
 	let blocks: Vec<Block> = lines(buffer)

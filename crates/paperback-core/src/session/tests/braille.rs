@@ -43,6 +43,27 @@ fn print_is_translated_with_the_table_and_page_size_asked_for() {
 	assert_eq!(line(BrfOptions { cells_per_line: 12, ..BrfOptions::default() }), "  ! CAT SAT");
 }
 
+/// Blank lines are all that tells these paragraphs apart once their lines are joined, so taking them off the screen mustn't matter.
+#[test]
+fn the_lines_of_a_wrapped_text_file_are_joined() {
+	let dir = TempDir::new("session-wrapped");
+	let path = dir.join_str("lamps.txt");
+	let lines = ["The lamps in the hall had burned all night and were still burning when", "the sun came up"];
+	fs::write(&path, format!("{0}\r\n{1}\r\n\r\n{0}\r\n{1}\r\n", lines[0], lines[1])).unwrap();
+	let mut session = open(&path, "", false);
+	let options = BrfOptions { table: "en-ueb-g1.ctb", cells_per_line: 0, ..BrfOptions::default() };
+	let paragraph = format!(",{} {}", lines[0], lines[1]).to_uppercase();
+	for remove_blank_lines in [false, true] {
+		session.set_display_settings(DisplaySettings { remove_blank_lines, ..DisplaySettings::default() });
+		let brf = session.to_brf("", &options).unwrap();
+		assert_eq!(
+			brf.text.lines().collect::<Vec<_>>(),
+			[&paragraph, &paragraph],
+			"without blank lines: {remove_blank_lines}"
+		);
+	}
+}
+
 #[test]
 fn a_braille_book_that_has_gone_is_not_exported_from_its_print() {
 	let dir = TempDir::new("session-brf-gone");

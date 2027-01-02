@@ -67,6 +67,7 @@ impl Document {
 		out.spine_items.clone_from(&self.spine_items);
 		out.manifest_items.clone_from(&self.manifest_items);
 		out.audio_only = self.audio_only;
+		out.is_plain_text = self.is_plain_text;
 		out.set_buffer(buffer);
 		Some(out)
 	}

@@ -15,7 +15,7 @@ pub(in crate::parser) struct Line {
 /// pdfium reports characters on one line with identical coordinates, so this only has to absorb rounding.
 pub(in crate::parser) const COORDINATE_EPSILON: f64 = 0.05;
 
-pub(in crate::parser) fn is_cjk(c: char) -> bool {
+pub(crate) fn is_cjk(c: char) -> bool {
 	let u = c as u32;
 	(0x4E00..=0x9FFF).contains(&u) || // CJK Unified Ideographs
 	(0x3400..=0x4DBF).contains(&u) || // CJK Extension A

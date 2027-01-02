@@ -25,6 +25,7 @@ impl Parser for TextParser {
 		};
 		let mut doc = text_document(&context.file_path, text);
 		doc.has_loose_blank_lines = true;
+		doc.is_plain_text = true;
 		tracing::debug!(path = %context.file_path, bytes = byte_len, chars = doc.buffer.len().get(), "parsed text file");
 		Ok(doc)
 	}

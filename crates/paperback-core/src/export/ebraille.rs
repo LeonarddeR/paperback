@@ -20,6 +20,7 @@ use self::structure::{Block, Content, Inline, Page, Structure, Style, Tag, Targe
 use super::{
 	html,
 	transcriber::{Coverage, Spacing, Transcriber},
+	wrapped_lines,
 };
 use crate::{
 	document::{DocLen, DocPos, DocumentBuffer, DocumentHandle, Marker, MarkerType, TocItem},
@@ -133,6 +134,8 @@ pub fn is_copyright_date(text: &str) -> bool {
 ///
 /// Returns an error if the table can't be read, writes eight-dot braille, or has no name as a braille code, if the document has no text, or if the details leave out something eBraille requires.
 pub fn render(doc: &DocumentHandle, options: &EbrailleOptions) -> Result<Ebraille> {
+	let joined = wrapped_lines::joined(doc);
+	let doc = joined.as_ref().unwrap_or(doc);
 	let document = doc.document();
 	let own = document.braille_source.as_ref();
 	let (table, language, code) =
