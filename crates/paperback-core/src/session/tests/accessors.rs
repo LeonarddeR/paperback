@@ -1,5 +1,5 @@
 use super::*;
-use crate::document::DocLen;
+use crate::document::{DocLen, NavList, TocItem};
 
 fn pos_after(s: &str) -> DocPos {
 	DocLen::of(s).as_pos()
@@ -145,6 +145,26 @@ fn heading_tree_builds_parent_links_and_closest_index() {
 	assert_eq!(tree.closest_index, 1);
 }
 
+#[test]
+fn a_books_own_list_is_a_tree_on_the_item_nearest_before_the_position() {
+	let item = |name: &str, offset: usize| TocItem::new(name.to_string(), String::new(), DocPos::from_raw(offset));
+	let mut group = item("The wind", 2);
+	group.children = vec![item("Table 1", 2), item("Table 2", 6)];
+	let mut doc = Document::new();
+	doc.set_buffer(DocumentBuffer::with_content("a\nb\nc\nd\ne".to_string()));
+	doc.nav_lists = vec![NavList { name: "Tables".to_string(), items: vec![group, item("Table 3", 4)] }];
+	let session = DocumentSession { handle: DocumentHandle::new(doc), ..session_with_content("") };
+	let lists = session.nav_lists(0.into());
+	assert_eq!(lists.len(), 1);
+	assert_eq!(lists[0].name, "Tables");
+	let rows = lists[0].tree.items.iter().map(|item| (item.text.as_str(), item.offset.get(), item.parent_index));
+	assert_eq!(
+		rows.collect::<Vec<_>>(),
+		[("The wind", 2, -1), ("Table 1", 2, 0), ("Table 2", 6, 0), ("Table 3", 4, -1)]
+	);
+	let closest = [0, 2, 5, 6, 9].map(|position| session.nav_lists(position.into())[0].tree.closest_index);
+	assert_eq!(closest, [-1, 1, 3, 2, 2]);
+}
 #[test]
 fn get_current_section_path_returns_none_when_reference_empty() {
 	let mut buffer = DocumentBuffer::with_content("line".to_string());

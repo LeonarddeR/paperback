@@ -157,6 +157,15 @@ pub(super) fn compute_nav_offset(
 	sections: &[SectionMeta],
 	id_positions: &HashMap<String, DocPos>,
 ) -> DocPos {
+	find_nav_offset(reference, sections, id_positions).unwrap_or(DocPos::ZERO)
+}
+
+/// `None` for what isn't in the book.
+pub(super) fn find_nav_offset(
+	reference: &str,
+	sections: &[SectionMeta],
+	id_positions: &HashMap<String, DocPos>,
+) -> Option<DocPos> {
 	let (path_part, fragment) = split_href(reference);
 	if let Some(section) = sections.iter().find(|section| section.path == path_part) {
 		if let Some(frag) = fragment.as_deref()
@@ -164,14 +173,14 @@ pub(super) fn compute_nav_offset(
 			&& *offset >= section.start
 			&& *offset < section.end
 		{
-			return *offset;
+			return Some(*offset);
 		}
-		return section.start;
+		return Some(section.start);
 	}
 	if let Some(frag) = fragment
 		&& let Some(offset) = id_positions.get(&frag)
 	{
-		return *offset;
+		return Some(*offset);
 	}
 	if let Some(name) = Path::new(&path_part).file_name().and_then(|n| n.to_str())
 		&& let Some(section) = sections.iter().find(|section| {
@@ -180,9 +189,9 @@ pub(super) fn compute_nav_offset(
 				.and_then(|n| n.to_str())
 				.is_some_and(|base| base.eq_ignore_ascii_case(name))
 		}) {
-		return section.start;
+		return Some(section.start);
 	}
-	DocPos::ZERO
+	None
 }
 
 fn build_toc_from_ncx<R: Read + Seek>(

@@ -3,7 +3,7 @@ use super::{
 };
 use crate::{
 	config::ConfigManager,
-	document::{self, DocLen, DocPos, MarkerType},
+	document::{self, DocLen, DocPos, MarkerType, TocItem},
 	export::annotations::AnnotationEntry,
 	ffi_config::ConfigManagerFfi,
 	reader_core::{get_filtered_bookmarks, resolve_link},
@@ -207,5 +207,27 @@ impl DocumentSession {
 			}
 		}
 		ffi::HeadingTree { items, closest_index }
+	}
+
+	/// The lists the book has of its own, each on the item nearest before `position`, the deepest when several are as near.
+	#[must_use]
+	pub fn nav_lists(&self, position: DocPos) -> Vec<ffi::NavListTree> {
+		let tree = |list: &[TocItem]| {
+			let mut items = Vec::new();
+			add_tree_items(list, -1, &mut items);
+			let before = items.iter().enumerate().filter(|(_, item)| item.offset <= position);
+			let closest = before.max_by_key(|(_, item)| item.offset).and_then(|(index, _)| i32::try_from(index).ok());
+			ffi::HeadingTree { items, closest_index: closest.unwrap_or(-1) }
+		};
+		let lists = self.handle.document().nav_lists.iter();
+		lists.map(|list| ffi::NavListTree { name: list.name.clone(), tree: tree(&list.items) }).collect()
+	}
+}
+
+fn add_tree_items(list: &[TocItem], parent_index: i32, items: &mut Vec<ffi::HeadingTreeItem>) {
+	for item in list {
+		let index = i32::try_from(items.len()).unwrap_or(-1);
+		items.push(ffi::HeadingTreeItem { offset: item.offset, text: item.name.clone(), parent_index });
+		add_tree_items(&item.children, index, items);
 	}
 }

@@ -6,11 +6,17 @@ use std::{
 	rc::Rc,
 };
 
-use paperback_core::{document::DocPos, session::DocumentSession, types::HeadingTree};
+use paperback_core::{
+	document::DocPos,
+	session::DocumentSession,
+	types::{HeadingTree, NavListTree},
+};
 use patois::t;
 #[cfg(not(target_os = "windows"))]
 use wxdragon::id::ID_OK;
 use wxdragon::prelude::*;
+
+use crate::ui::once;
 
 mod flat;
 
@@ -23,6 +29,8 @@ const VIEW_LINKS: u32 = 1;
 const VIEW_PAGES: u32 = 2;
 const VIEW_TABLES: u32 = 3;
 const VIEW_LISTS: u32 = 4;
+/// The first of the lists the book has of its own.
+const VIEW_OWN_LISTS: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ElementsKind {
@@ -44,14 +52,30 @@ impl ElementsKind {
 
 /// What the dialog lists, read before it opens, so the document needn't stay locked while it's open.
 pub struct ElementsData {
-	tree: HeadingTree,
+	trees: Trees,
 	views: FlatViews,
+}
+
+struct Trees {
+	headings: HeadingTree,
+	lists: Vec<NavListTree>,
+}
+
+impl Trees {
+	fn view(&self, selection: u32) -> Option<&HeadingTree> {
+		if selection == VIEW_HEADINGS {
+			return Some(&self.headings);
+		}
+		let index = usize::try_from(selection.checked_sub(VIEW_OWN_LISTS)?).ok()?;
+		self.lists.get(index).map(|list| &list.tree)
+	}
 }
 
 impl ElementsData {
 	#[must_use]
 	pub fn gather(session: &DocumentSession, current_pos: DocPos) -> Self {
-		Self { tree: session.heading_tree(current_pos), views: FlatViews::for_session(session, current_pos) }
+		let trees = Trees { headings: session.heading_tree(current_pos), lists: session.nav_lists(current_pos) };
+		Self { trees, views: FlatViews::for_session(session, current_pos) }
 	}
 }
 
@@ -60,6 +84,20 @@ pub fn show_elements_dialog(parent: &Frame, data: ElementsData) -> Option<(DocPo
 	return show_elements_dialog_dv(parent, data);
 	#[cfg(target_os = "windows")]
 	return show_elements_dialog_wx(parent, data);
+}
+
+fn append_own_lists(view_choice: Choice, trees: &Trees) {
+	for list in &trees.lists {
+		// TRANSLATORS: Placeholder text shown in the elements list when a document element has no text content
+		let name = if list.name.is_empty() { t("Untitled") } else { list.name.clone() };
+		view_choice.append(&name);
+	}
+}
+
+/// Names the tree after the list it shows. For the headings it goes by its default name.
+fn name_tree(tree: &impl WxWidget, view_choice: Choice, selection: u32) {
+	let name = if selection == VIEW_HEADINGS { None } else { view_choice.get_string_selection() };
+	tree.set_accessibility_label(&name.unwrap_or_default());
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -77,11 +115,22 @@ fn show_elements_dialog_dv(parent: &Frame, data: ElementsData) -> Option<(DocPos
 	let _destroy = super::DestroyOnDrop(dialog);
 	let flat_labels = Rc::new(RefCell::new(Vec::new()));
 	let ElementsDialogUiDv { content_sizer, view_choice, headings_tree, content_list } =
-		build_elements_dialog_ui_dv(dialog, Rc::clone(&flat_labels));
-	let (selected_offset, item_offsets) = populate_elements_dialog_dv(&data.tree, headings_tree);
-	let item_offsets = Rc::new(item_offsets);
+		build_elements_dialog_ui_dv(dialog, Rc::clone(&flat_labels), &data.trees);
+	let selected_offset = Rc::new(Cell::new(None));
+	let item_offsets = Rc::new(RefCell::new(populate_tree_dv(&data.trees.headings, headings_tree)));
+	let trees = Rc::new(data.trees);
 	let views = Rc::new(data.views);
-	bind_elements_view_toggle_dv(*parent, view_choice, headings_tree, content_list, dialog, &views, &flat_labels);
+	bind_elements_view_toggle_dv(
+		*parent,
+		view_choice,
+		headings_tree,
+		content_list,
+		dialog,
+		&trees,
+		&item_offsets,
+		&views,
+		&flat_labels,
+	);
 	bind_elements_activation_dv(
 		dialog,
 		view_choice,
@@ -97,6 +146,7 @@ fn show_elements_dialog_dv(parent: &Frame, data: ElementsData) -> Option<(DocPos
 		view_choice,
 		headings_tree,
 		content_list,
+		&trees,
 		&item_offsets,
 		&views,
 		&selected_offset,
@@ -115,7 +165,11 @@ fn show_elements_dialog_dv(parent: &Frame, data: ElementsData) -> Option<(DocPos
 }
 
 #[cfg(not(target_os = "windows"))]
-fn build_elements_dialog_ui_dv(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>>) -> ElementsDialogUiDv {
+fn build_elements_dialog_ui_dv(
+	dialog: Dialog,
+	flat_labels: Rc<RefCell<Vec<String>>>,
+	trees: &Trees,
+) -> ElementsDialogUiDv {
 	let padding = super::dialog_padding(&dialog);
 	let content_sizer = BoxSizer::builder(Orientation::Vertical).build();
 	let choice_sizer = BoxSizer::builder(Orientation::Horizontal).build();
@@ -133,6 +187,7 @@ fn build_elements_dialog_ui_dv(dialog: Dialog, flat_labels: Rc<RefCell<Vec<Strin
 	view_choice.append(&t("Tables"));
 	// TRANSLATORS: Choice option in the view dropdown to show the list of lists
 	view_choice.append(&t("Lists"));
+	append_own_lists(view_choice, trees);
 	view_choice.set_selection(VIEW_HEADINGS);
 	choice_sizer.add(&choice_label, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, padding);
 	choice_sizer.add(&view_choice, 1, SizerFlag::Expand, 0);
@@ -158,11 +213,7 @@ fn build_elements_dialog_ui_dv(dialog: Dialog, flat_labels: Rc<RefCell<Vec<Strin
 }
 
 #[cfg(not(target_os = "windows"))]
-fn populate_elements_dialog_dv(
-	tree_data: &HeadingTree,
-	headings_tree: DataViewTreeCtrl,
-) -> (Rc<Cell<Option<DocPos>>>, HashMap<usize, DocPos>) {
-	let selected_offset = Rc::new(Cell::new(None));
+fn populate_tree_dv(tree_data: &HeadingTree, headings_tree: DataViewTreeCtrl) -> HashMap<usize, DocPos> {
 	let mut item_offsets: HashMap<usize, DocPos> = HashMap::new();
 	let mut has_children_vec = vec![false; tree_data.items.len()];
 	for item in &tree_data.items {
@@ -207,7 +258,7 @@ fn populate_elements_dialog_dv(
 		headings_tree.select(item);
 		headings_tree.ensure_visible(item);
 	}
-	(selected_offset, item_offsets)
+	item_offsets
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -217,20 +268,45 @@ fn bind_elements_view_toggle_dv(
 	headings_tree: DataViewTreeCtrl,
 	content_list: FlatList,
 	dialog: Dialog,
+	trees: &Rc<Trees>,
+	item_offsets: &Rc<RefCell<HashMap<usize, DocPos>>>,
 	views: &Rc<FlatViews>,
 	flat_labels: &Rc<RefCell<Vec<String>>>,
 ) {
 	let headings_tree_for_choice = headings_tree;
 	let content_list_for_choice = content_list;
 	let dialog_for_layout = dialog;
+	let trees_for_choice = Rc::clone(trees);
+	let offsets_for_choice = Rc::clone(item_offsets);
+	let filled = Rc::new(Cell::new(Some(VIEW_HEADINGS)));
 	let views_for_choice = Rc::clone(views);
 	let flat_labels_for_choice = Rc::clone(flat_labels);
 	view_choice.on_selection_changed(move |_| {
 		let selection = view_choice.get_selection().unwrap_or(VIEW_HEADINGS);
 		// Focus stays in the view choice, since moving it into the new pane on every arrow would make the dropdown impossible to browse.
-		if selection == VIEW_HEADINGS {
-			headings_tree_for_choice.show(true);
+		if trees_for_choice.view(selection).is_some() {
 			content_list_for_choice.show(false);
+			headings_tree_for_choice.show(true);
+			if filled.get() != Some(selection) {
+				filled.set(None);
+				headings_tree_for_choice.delete_all_items();
+				name_tree(&headings_tree_for_choice, view_choice, selection);
+				let trees = Rc::clone(&trees_for_choice);
+				let filled = Rc::clone(&filled);
+				let offsets = Rc::clone(&offsets_for_choice);
+				once::after(&frame, FLAT_POPULATE_DELAY_MS, move || {
+					// Nothing to do for a view left since, or filled already.
+					if view_choice.get_selection() != Some(selection) || filled.get() == Some(selection) {
+						return;
+					}
+					if let Some(tree) = trees.view(selection) {
+						headings_tree_for_choice.show(false);
+						offsets.replace(populate_tree_dv(tree, headings_tree_for_choice));
+						headings_tree_for_choice.show(true);
+						filled.set(Some(selection));
+					}
+				});
+			}
 		} else {
 			headings_tree_for_choice.show(false);
 			clear_flat_list(content_list_for_choice);
@@ -256,7 +332,7 @@ fn bind_elements_activation_dv(
 	view_choice: Choice,
 	headings_tree: DataViewTreeCtrl,
 	content_list: FlatList,
-	item_offsets: &Rc<HashMap<usize, DocPos>>,
+	item_offsets: &Rc<RefCell<HashMap<usize, DocPos>>>,
 	views: &Rc<FlatViews>,
 	selected_offset: &Rc<Cell<Option<DocPos>>>,
 ) {
@@ -266,7 +342,7 @@ fn bind_elements_activation_dv(
 	headings_tree.on_item_activated(move |event| {
 		if let Some(item) = event.get_item()
 			&& let Some(id_ptr) = item.get_id::<c_void>()
-			&& let Some(&offset) = offsets_for_tree.get(&(id_ptr as usize))
+			&& let Some(&offset) = offsets_for_tree.borrow().get(&(id_ptr as usize))
 		{
 			event.event.skip(false);
 			selected_for_tree.set(Some(offset));
@@ -305,11 +381,13 @@ fn bind_elements_ok_action_dv(
 	view_choice: Choice,
 	headings_tree: DataViewTreeCtrl,
 	content_list: FlatList,
-	item_offsets: &Rc<HashMap<usize, DocPos>>,
+	trees: &Rc<Trees>,
+	item_offsets: &Rc<RefCell<HashMap<usize, DocPos>>>,
 	views: &Rc<FlatViews>,
 	selected_offset: &Rc<Cell<Option<DocPos>>>,
 	ok_button: Button,
 ) {
+	let trees_for_ok = Rc::clone(trees);
 	let offsets_for_ok = Rc::clone(item_offsets);
 	let selected_for_ok = Rc::clone(selected_offset);
 	let dialog_for_ok = dialog;
@@ -318,10 +396,10 @@ fn bind_elements_ok_action_dv(
 	let views_for_ok = Rc::clone(views);
 	ok_button.on_click(move |_| {
 		let selection = view_for_ok.get_selection().unwrap_or(VIEW_HEADINGS);
-		if selection == VIEW_HEADINGS {
+		if trees_for_ok.view(selection).is_some() {
 			if let Some(item) = headings_tree.get_selection()
 				&& let Some(id_ptr) = item.get_id::<c_void>()
-				&& let Some(&offset) = offsets_for_ok.get(&(id_ptr as usize))
+				&& let Some(&offset) = offsets_for_ok.borrow().get(&(id_ptr as usize))
 			{
 				selected_for_ok.set(Some(offset));
 				dialog_for_ok.end_modal(ID_OK);
@@ -348,13 +426,24 @@ fn show_elements_dialog_wx(parent: &Frame, data: ElementsData) -> Option<(DocPos
 	let _destroy = super::DestroyOnDrop(dialog);
 	let flat_labels = Rc::new(RefCell::new(Vec::new()));
 	let ElementsDialogUi { content_sizer, view_choice, headings_tree, content_list } =
-		build_elements_dialog_ui(dialog, Rc::clone(&flat_labels));
-	let selected_offset = populate_elements_dialog(&data.tree, headings_tree);
+		build_elements_dialog_ui(dialog, Rc::clone(&flat_labels), &data.trees);
+	let selected_offset = Rc::new(Cell::new(None));
+	populate_tree(&data.trees.headings, headings_tree);
+	let trees = Rc::new(data.trees);
 	let views = Rc::new(data.views);
-	bind_elements_view_toggle(*parent, view_choice, headings_tree, content_list, dialog, &views, &flat_labels);
+	bind_elements_view_toggle(*parent, view_choice, headings_tree, content_list, dialog, &trees, &views, &flat_labels);
 	bind_elements_activation(dialog, view_choice, headings_tree, content_list, &selected_offset, &views);
 	let (ok_button, cancel_button) = build_elements_buttons(dialog);
-	bind_elements_ok_action(dialog, view_choice, headings_tree, content_list, &selected_offset, &views, ok_button);
+	bind_elements_ok_action(
+		dialog,
+		view_choice,
+		headings_tree,
+		content_list,
+		&selected_offset,
+		&trees,
+		&views,
+		ok_button,
+	);
 	finalize_elements_layout(dialog, content_sizer, ok_button, cancel_button);
 	headings_tree.set_focus();
 	if dialog.show_modal() == ID_OK {
@@ -366,7 +455,7 @@ fn show_elements_dialog_wx(parent: &Frame, data: ElementsData) -> Option<(DocPos
 }
 
 #[cfg(target_os = "windows")]
-fn build_elements_dialog_ui(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>>) -> ElementsDialogUi {
+fn build_elements_dialog_ui(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>>, trees: &Trees) -> ElementsDialogUi {
 	let padding = super::dialog_padding(&dialog);
 	let content_sizer = BoxSizer::builder(Orientation::Vertical).build();
 	let choice_sizer = BoxSizer::builder(Orientation::Horizontal).build();
@@ -384,6 +473,7 @@ fn build_elements_dialog_ui(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>
 	view_choice.append(&t("Tables"));
 	// TRANSLATORS: Choice option in the view dropdown to show the list of lists
 	view_choice.append(&t("Lists"));
+	append_own_lists(view_choice, trees);
 	view_choice.set_selection(VIEW_HEADINGS);
 	choice_sizer.add(&choice_label, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, padding);
 	choice_sizer.add(&view_choice, 1, SizerFlag::Expand, 0);
@@ -414,8 +504,7 @@ fn build_elements_dialog_ui(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>
 }
 
 #[cfg(target_os = "windows")]
-fn populate_elements_dialog(tree_data: &HeadingTree, headings_tree: TreeCtrl) -> Rc<Cell<Option<DocPos>>> {
-	let selected_offset = Rc::new(Cell::new(None));
+fn populate_tree(tree_data: &HeadingTree, headings_tree: TreeCtrl) {
 	let root = headings_tree.add_root("Root", None, None).unwrap();
 	let mut item_ids: Vec<TreeItemId> = Vec::new();
 	if !tree_data.items.is_empty() {
@@ -474,7 +563,6 @@ fn populate_elements_dialog(tree_data: &HeadingTree, headings_tree: TreeCtrl) ->
 		headings_tree.select_item(&first_child);
 		headings_tree.ensure_visible(&first_child);
 	}
-	selected_offset
 }
 
 #[cfg(target_os = "windows")]
@@ -484,20 +572,42 @@ fn bind_elements_view_toggle(
 	headings_tree: TreeCtrl,
 	content_list: FlatList,
 	dialog: Dialog,
+	trees: &Rc<Trees>,
 	views: &Rc<FlatViews>,
 	flat_labels: &Rc<RefCell<Vec<String>>>,
 ) {
 	let headings_tree_for_choice = headings_tree;
 	let content_list_for_choice = content_list;
 	let dialog_for_layout = dialog;
+	let trees_for_choice = Rc::clone(trees);
+	let filled = Rc::new(Cell::new(Some(VIEW_HEADINGS)));
 	let views_for_choice = Rc::clone(views);
 	let flat_labels_for_choice = Rc::clone(flat_labels);
 	view_choice.on_selection_changed(move |_| {
 		let selection = view_choice.get_selection().unwrap_or(VIEW_HEADINGS);
 		// Focus stays in the view choice, since moving it into the new pane on every arrow would make the dropdown impossible to browse.
-		if selection == VIEW_HEADINGS {
-			headings_tree_for_choice.show(true);
+		if trees_for_choice.view(selection).is_some() {
 			content_list_for_choice.show(false);
+			headings_tree_for_choice.show(true);
+			if filled.get() != Some(selection) {
+				filled.set(None);
+				headings_tree_for_choice.delete_all_items();
+				name_tree(&headings_tree_for_choice, view_choice, selection);
+				let trees = Rc::clone(&trees_for_choice);
+				let filled = Rc::clone(&filled);
+				once::after(&frame, FLAT_POPULATE_DELAY_MS, move || {
+					// Nothing to do for a view left since, or filled already.
+					if view_choice.get_selection() != Some(selection) || filled.get() == Some(selection) {
+						return;
+					}
+					if let Some(tree) = trees.view(selection) {
+						headings_tree_for_choice.show(false);
+						populate_tree(tree, headings_tree_for_choice);
+						headings_tree_for_choice.show(true);
+						filled.set(Some(selection));
+					}
+				});
+			}
 		} else {
 			headings_tree_for_choice.show(false);
 			clear_flat_list(content_list_for_choice);
@@ -562,9 +672,11 @@ fn bind_elements_ok_action(
 	headings_tree: TreeCtrl,
 	content_list: FlatList,
 	selected_offset: &Rc<Cell<Option<DocPos>>>,
+	trees: &Rc<Trees>,
 	views: &Rc<FlatViews>,
 	ok_button: Button,
 ) {
+	let trees_for_ok = Rc::clone(trees);
 	let selected_offset_for_ok = Rc::clone(selected_offset);
 	let dialog_for_ok = dialog;
 	let view_for_ok = view_choice;
@@ -572,7 +684,7 @@ fn bind_elements_ok_action(
 	let views_for_ok = Rc::clone(views);
 	ok_button.on_click(move |_| {
 		let selection = view_for_ok.get_selection().unwrap_or(VIEW_HEADINGS);
-		if selection == VIEW_HEADINGS {
+		if trees_for_ok.view(selection).is_some() {
 			if let Some(item) = headings_tree.get_selection()
 				&& let Some(data) = headings_tree.get_custom_data_direct(&item)
 				&& let Some(offset) = data.downcast_ref::<DocPos>()
@@ -596,4 +708,27 @@ fn finalize_elements_layout(dialog: Dialog, content_sizer: BoxSizer, ok_button: 
 	super::add_ok_cancel_footer(content_sizer, ok_button, cancel_button);
 	dialog.set_sizer_and_fit(content_sizer, true);
 	dialog.centre();
+}
+
+#[cfg(test)]
+mod tests {
+	use paperback_core::types::HeadingTreeItem;
+
+	use super::*;
+
+	fn tree(text: &str) -> HeadingTree {
+		let item = HeadingTreeItem { offset: DocPos::ZERO, text: text.to_string(), parent_index: -1 };
+		HeadingTree { items: vec![item], closest_index: -1 }
+	}
+
+	#[test]
+	fn headings_and_the_books_own_lists_are_trees_and_the_other_views_are_not() {
+		let list = |name: &str, item: &str| NavListTree { name: name.to_string(), tree: tree(item) };
+		let trees =
+			Trees { headings: tree("Chapter 1"), lists: vec![list("Tables", "Table 1"), list("Maps", "The river")] };
+		let first = |view| trees.view(view).map(|tree| tree.items[0].text.as_str());
+		assert_eq!(first(VIEW_HEADINGS), Some("Chapter 1"));
+		assert_eq!([VIEW_LINKS, VIEW_PAGES, VIEW_TABLES, VIEW_LISTS].map(first), [None; 4]);
+		assert_eq!([5, 6, 7].map(first), [Some("Table 1"), Some("The river"), None]);
+	}
 }

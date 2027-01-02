@@ -267,6 +267,13 @@ pub struct HeadingTree {
 	pub closest_index: i32,
 }
 
+/// One of the lists a book has of its own. `name` is empty when the book gives it none.
+#[derive(Debug, Clone)]
+pub struct NavListTree {
+	pub name: String,
+	pub tree: HeadingTree,
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct BookmarkDisplayEntry {
 	pub start: DocPos,

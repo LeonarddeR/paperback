@@ -3,7 +3,7 @@ use std::path::Path;
 use braille_kit::cell::{is_cell, north_american_cell};
 
 use super::*;
-use crate::{parser::parser_supports_extension, util::test_support::TempDir};
+use crate::{document::NavList, parser::parser_supports_extension, util::test_support::TempDir};
 
 fn parse_with(
 	parser: &dyn Parser,
@@ -395,4 +395,22 @@ fn marks_emphasis_in_braille_beside_print_in_a_line() {
 	back_translate_document(&mut document, &translator);
 	assert_eq!(document.buffer.content, "[Figure: a cat] and dog");
 	assert_eq!(emphasis(&document), [(MarkerType::Italic, "cat".to_owned()), (MarkerType::Bold, "dog".to_owned())]);
+}
+
+#[test]
+fn a_books_own_list_is_translated_and_goes_to_the_print() {
+	let mut document = Document::new();
+	document.set_buffer(DocumentBuffer::with_content(format!("{}\n{}", cells(",! CAT SAT4"), cells(",! MAT4"))));
+	let mut group = TocItem::new(cells(",! CAT"), String::new(), 12.into());
+	group.children.push(TocItem::new(cells(",! MAT"), String::new(), 12.into()));
+	document.nav_lists = vec![NavList { name: cells(",! CATS"), items: vec![group] }];
+	let (translator, _) = tables::back_translator(DEFAULT_TABLE).unwrap();
+	back_translate_document(&mut document, &translator);
+	assert_eq!(document.buffer.content, "The cat sat.\nThe mat.");
+	let NavList { name, items } = &document.nav_lists[0];
+	assert_eq!(
+		(name.as_str(), items[0].name.as_str(), items[0].children[0].name.as_str()),
+		("The cats", "The cat", "The mat")
+	);
+	assert_eq!((items[0].offset.get(), items[0].children[0].offset.get()), (13, 13));
 }

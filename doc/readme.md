@@ -76,7 +76,7 @@ Paperback stops at the last one of each. If you'd like it to start again from th
 
 `Ctrl+T` opens the table of contents, on the chapter you're in. HTML and Markdown documents don't have one, so Paperback makes one from their headings.
 
-`F7` lists all the headings, links, pages, tables, or lists in the document. Choose which with View. This is the fastest way to find a link when you only remember what it said.
+`F7` lists all the headings, links, pages, tables, or lists in the document. Choose which with View. This is the fastest way to find a link when you only remember what it said. If an ebook has lists of its own, such as a list of its tables or illustrations, View has those too.
 
 ### Going to a page, line, or percentage
 
@@ -403,7 +403,7 @@ This menu has everything else:
 
 * Table of Contents opens at the chapter you're reading.
 * Versions lists the versions of a book that has more than one.
-* Elements lists the document's headings or links.
+* Elements lists the document's headings or links. If an ebook has lists of its own, such as a list of its tables or illustrations, those are there too.
 * Find works as it does on a computer. After a search in Listen, you can also move by matches on the reading bar. Paperback stops after reading a match, unless you turn off "Stop reading after search matches" in Settings.
 * Go To jumps to a line, page, or percentage.
 * Recent Documents lists everything you've opened. If you've moved a file, use Locate to find it again.

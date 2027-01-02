@@ -10,6 +10,14 @@ pub struct TocItem {
 	pub title_line: Option<String>,
 }
 
+/// A list a book has of its own besides its table of contents, such as one of its tables.
+#[derive(Debug, Clone)]
+pub struct NavList {
+	/// Empty when the book gives it no name.
+	pub name: String,
+	pub items: Vec<TocItem>,
+}
+
 impl TocItem {
 	#[must_use]
 	pub const fn new(name: String, reference: String, offset: DocPos) -> Self {

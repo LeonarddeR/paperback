@@ -27,12 +27,14 @@ use crate::{
 mod cfi;
 mod drm;
 mod href;
+mod lists;
 mod package;
 mod pages;
 mod renditions;
 mod spine;
 mod toc;
 
+use lists::build_epub_lists;
 use package::{ManifestItem, parse_package};
 use pages::build_epub_pages;
 use renditions::Mapping;
@@ -211,6 +213,13 @@ fn parse_rendition<R: Read + Seek>(
 		&conversion.sections,
 		&conversion.id_positions,
 	);
+	let nav_lists = build_epub_lists(
+		archive,
+		nav_path.as_deref(),
+		ncx_path.as_deref(),
+		&conversion.sections,
+		&conversion.id_positions,
+	);
 	let section_count = conversion.sections.len();
 	let toc_count = toc_items.len();
 	let page_count = page_items.len();
@@ -227,6 +236,7 @@ fn parse_rendition<R: Read + Seek>(
 	document.spine_items = spine;
 	document.manifest_items = manifest_items;
 	document.toc_items = toc_items;
+	document.nav_lists = nav_lists;
 	if container.renditions.len() > 1 {
 		let all = container.renditions.clone();
 		document.renditions = Some(Renditions { all, current, usual: 0, mapping: mapping.id, places });
