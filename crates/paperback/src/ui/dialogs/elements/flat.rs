@@ -1,12 +1,13 @@
 use std::{cell::RefCell, rc::Rc};
 
 use paperback_core::{
+	BookList,
 	document::{DocPos, MarkerType},
 	session::DocumentSession,
 };
 use wxdragon::prelude::*;
 
-use super::{FLAT_POPULATE_DELAY_MS, VIEW_LINKS, VIEW_LISTS, VIEW_PAGES, VIEW_TABLES};
+use super::{FIRST_BOOK_LIST_VIEW, FLAT_POPULATE_DELAY_MS, VIEW_LINKS, VIEW_LISTS, VIEW_PAGES, VIEW_TABLES};
 use crate::ui::{navigation, once};
 
 struct PageEntry {
@@ -49,6 +50,17 @@ fn list_flat_view(session: &DocumentSession, position: DocPos) -> FlatView {
 	marker_flat_view(session, MarkerType::List, position)
 }
 
+fn book_list_views(session: &DocumentSession, position: DocPos) -> Vec<(String, FlatView)> {
+	let lists = session.book_lists(position).into_iter();
+	lists
+		.map(|BookList { name, entries }| {
+			let closest = u32::try_from(entries.closest_index).ok();
+			let entries = entries.items.into_iter().map(|item| (item.text, item.offset)).collect();
+			(name, FlatView { entries, closest })
+		})
+		.collect()
+}
+
 fn page_flat_view(session: &DocumentSession, position: DocPos) -> FlatView {
 	let entries = page_entries(session).iter().map(|page| (page.label.clone(), page.offset)).collect();
 	let closest = {
@@ -63,6 +75,8 @@ pub(super) struct FlatViews {
 	pages: FlatView,
 	tables: FlatView,
 	lists: FlatView,
+	/// The book's own, by name, each a view after the fixed ones.
+	book_lists: Vec<(String, FlatView)>,
 }
 
 impl FlatViews {
@@ -72,16 +86,24 @@ impl FlatViews {
 			pages: page_flat_view(session, position),
 			tables: table_flat_view(session, position),
 			lists: list_flat_view(session, position),
+			book_lists: book_list_views(session, position),
 		}
 	}
 
-	const fn view(&self, selection: u32) -> Option<&FlatView> {
+	pub(super) fn book_list_names(&self) -> impl Iterator<Item = &str> {
+		self.book_lists.iter().map(|(name, _)| name.as_str())
+	}
+
+	fn view(&self, selection: u32) -> Option<&FlatView> {
 		match selection {
 			VIEW_LINKS => Some(&self.links),
 			VIEW_PAGES => Some(&self.pages),
 			VIEW_TABLES => Some(&self.tables),
 			VIEW_LISTS => Some(&self.lists),
-			_ => None,
+			_ => {
+				let index = usize::try_from(selection.checked_sub(FIRST_BOOK_LIST_VIEW)?).ok()?;
+				self.book_lists.get(index).map(|(_, view)| view)
+			}
 		}
 	}
 }

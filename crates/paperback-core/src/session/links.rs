@@ -1,5 +1,6 @@
 use super::{
-	DocumentSession, HeadingTreeFfi, HeadingTreeItemFfi, LinkAction, LinkActivationResult, LinkListFfi, LinkListItemFfi,
+	BookList, DocumentSession, HeadingTreeFfi, HeadingTreeItemFfi, LinkAction, LinkActivationResult, LinkListFfi,
+	LinkListItemFfi,
 };
 use crate::{
 	config::ConfigManager,
@@ -32,6 +33,28 @@ impl DocumentSession {
 			items: list.items.into_iter().map(|i| LinkListItemFfi { offset: i.offset, text: i.text }).collect(),
 			closest_index: list.closest_index,
 		}
+	}
+
+	/// In the book's order, and none when it has only contents and pages.
+	#[must_use]
+	pub fn book_lists(&self, position: DocPos) -> Vec<BookList> {
+		let lists = self.handle.document().nav_lists.iter();
+		lists
+			.map(|list| {
+				// A list needn't be in reading order, so the closest entry isn't always the last one passed in the list.
+				let passed = list.items.iter().enumerate().filter(|(_, item)| item.offset <= position);
+				let closest = passed.max_by_key(|(_, item)| item.offset).map(|(index, _)| index);
+				let items =
+					list.items.iter().map(|item| LinkListItemFfi { offset: item.offset, text: item.name.clone() });
+				BookList {
+					name: list.name.clone(),
+					entries: LinkListFfi {
+						items: items.collect(),
+						closest_index: closest.and_then(|index| i32::try_from(index).ok()).unwrap_or(-1),
+					},
+				}
+			})
+			.collect()
 	}
 
 	/// The Bookmarks screen's rows, each with the text it marks. `path` is where the settings are kept: the link, for a document opened from one.

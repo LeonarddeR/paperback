@@ -10,6 +10,15 @@ pub struct TocItem {
 	pub title_line: Option<String>,
 }
 
+/// A list a book has besides its contents and pages, such as its illustrations or maps.
+#[derive(Debug, Clone)]
+pub struct NavList {
+	/// What the book calls it.
+	pub name: String,
+	/// None has children.
+	pub items: Vec<TocItem>,
+}
+
 impl TocItem {
 	#[must_use]
 	pub const fn new(name: String, reference: String, offset: DocPos) -> Self {

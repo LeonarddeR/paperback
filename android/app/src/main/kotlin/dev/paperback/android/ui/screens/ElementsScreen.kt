@@ -33,6 +33,10 @@ import dev.paperback.android.ui.dialogs.flattenVisibleTreeIndices
 import dev.paperback.android.ui.dialogs.hasTreeChildren
 import dev.paperback.android.ui.state.MainScreenViewModel
 import uniffi.paperback.HeadingTreeItemFfi
+import uniffi.paperback.LinkListItemFfi
+
+/** Where the lists a book has of its own start, after the headings and the links. */
+private const val FIRST_BOOK_LIST_TAB = 2
 
 /** A real destination rather than a dialog, so the lists get the whole window and the system back gesture leaves them. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,6 +44,7 @@ import uniffi.paperback.HeadingTreeItemFfi
 fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -> Unit) {
 	val headings by viewModel.currentHeadings.collectAsStateWithLifecycle()
 	val links by viewModel.currentLinks.collectAsStateWithLifecycle()
+	val bookLists by viewModel.currentBookLists.collectAsStateWithLifecycle()
 	var selectedTabIndex by remember { mutableIntStateOf(0) }
 	var expandedHeadingIndices by remember { mutableStateOf(emptySet<Int>()) }
 	// The lists can be large and are only needed while this screen is up.
@@ -48,7 +53,7 @@ fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -
 	}
 
 	// TRANSLATORS: Tab labels in the Elements screen for browsing a document's headings vs. its links
-	val tabs = listOf(t("Headings"), t("Links"))
+	val tabs = listOf(t("Headings"), t("Links")) + bookLists.map { it.name }
 
 	Surface(
 		modifier = Modifier.fillMaxSize().semantics { paneTitle = t("Elements") },
@@ -67,15 +72,7 @@ fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -
 					}
 				}
 			)
-			PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-				tabs.forEachIndexed { index, title ->
-					Tab(
-						selected = selectedTabIndex == index,
-						onClick = { selectedTabIndex = index },
-						text = { Text(title) }
-					)
-				}
-			}
+			ElementsTabs(tabs, selectedTabIndex) { selectedTabIndex = it }
 
 			if (selectedTabIndex == 0) {
 				val items = headings?.items.orEmpty()
@@ -131,28 +128,58 @@ fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -
 					}
 				}
 			} else {
-				// Otherwise the navigation bar half covers the last row; the top bar pads itself.
-				LazyColumn(
-					modifier = Modifier.fillMaxSize(),
-					contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
-				) {
-					links?.items?.let { items ->
-						items(items) { item ->
-							Row(
-								modifier = Modifier
-									.fillMaxWidth()
-									// TRANSLATORS: TalkBack action label for a link in the elements list, read as "double tap to go to link"
-									.clickable(onClickLabel = t("go to link")) {
-										viewModel.navigation.requestJumpToOffset(item.offset)
-										onDismiss()
-									}.padding(16.dp)
-							) {
-								// TRANSLATORS: Fallback label for a link in the Elements screen when it has no visible text
-								Text(text = item.text.ifBlank { t("Untitled Link") })
-							}
-						}
+				val bookList = bookLists.getOrNull(selectedTabIndex - FIRST_BOOK_LIST_TAB)
+				ElementsFlatList(
+					items = (bookList?.entries ?: links)?.items.orEmpty(),
+					onClickLabel = if (bookList == null) {
+						// TRANSLATORS: TalkBack action label for a link in the elements list, read as "double tap to go to link"
+						t("go to link")
+					} else {
+						// TRANSLATORS: TalkBack action label for an entry in one of a book's own lists, such as its illustrations, read as "double tap to go to item"
+						t("go to item")
+					},
+					onSelect = { item ->
+						viewModel.navigation.requestJumpToOffset(item.offset)
+						onDismiss()
 					}
-				}
+				)
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ElementsTabs(tabs: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
+	val content = @Composable {
+		tabs.forEachIndexed { index, title ->
+			Tab(selected = selectedIndex == index, onClick = { onSelect(index) }, text = { Text(title) })
+		}
+	}
+	// A book names its own lists, often at a length that wouldn't fit in an equal share of the width.
+	if (tabs.size > FIRST_BOOK_LIST_TAB) {
+		PrimaryScrollableTabRow(selectedTabIndex = selectedIndex, tabs = content)
+	} else {
+		PrimaryTabRow(selectedTabIndex = selectedIndex, tabs = content)
+	}
+}
+
+@Composable
+private fun ElementsFlatList(items: List<LinkListItemFfi>, onClickLabel: String, onSelect: (LinkListItemFfi) -> Unit) {
+	// Otherwise the navigation bar half covers the last row; the top bar pads itself.
+	LazyColumn(
+		modifier = Modifier.fillMaxSize(),
+		contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
+	) {
+		items(items) { item ->
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.clickable(onClickLabel = onClickLabel) { onSelect(item) }
+					.padding(16.dp)
+			) {
+				// TRANSLATORS: Fallback label for a link in the Elements screen when it has no visible text
+				Text(text = item.text.ifBlank { t("Untitled Link") })
 			}
 		}
 	}

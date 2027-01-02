@@ -140,7 +140,7 @@ mod book_tests {
 	use crate::{document::MarkerType, parser::epub::EpubParser, util::test_support::TempDir};
 
 	const PACKAGE: &str = r#"<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Max at the Zoo</dc:title><dc:identifier id="id">zoo</dc:identifier><dc:language>en-US</dc:language><dc:language>en-Brai-US</dc:language><meta property="a11y:brailleSystem">UEB grade2</meta><meta property="a11y:brailleCellType">6</meta></metadata><manifest><item id="nav" href="index.html" media-type="application/xhtml+xml" properties="nav"/><item id="one" href="ebraille/one.html" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>"#;
-	const NAV: &str = r#"<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>toc</title></head><body><nav epub:type="toc"><ol><li><a href="ebraille/one.html#zoo">⠠⠍⠁⠭ ⠁⠞ ⠮ ⠠⠵⠕⠕</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="ebraille/one.html#page1">⠼⠁</a></li><li><a href="ebraille/one.html#page2" title="2">⠼⠃</a></li></ol></nav></body></html>"#;
+	const NAV: &str = r#"<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>toc</title></head><body><nav epub:type="toc"><ol><li><a href="ebraille/one.html#zoo">⠠⠍⠁⠭ ⠁⠞ ⠮ ⠠⠵⠕⠕</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="ebraille/one.html#page1">⠼⠁</a></li><li><a href="ebraille/one.html#page2" title="2">⠼⠃</a></li></ol></nav><nav epub:type="loi"><h2>⠠⠍⠁⠭</h2><ol><li><a href="ebraille/one.html#page2">⠠⠵⠕⠕</a></li></ol></nav></body></html>"#;
 	const CHAPTER: &str = r#"<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>one</title></head><body><span role="doc-pagebreak" epub:type="pagebreak" id="page1" aria-label="⠼⠁"></span><h1 id="zoo">⠠⠍⠁⠭ ⠁⠞ ⠮ ⠠⠵⠕⠕</h1><p id="page2">⠠⠍⠁⠭ ⠴ ⠁ ⠇⠇ ⠍⠕⠝⠅⠑⠽⠲</p><table><tr><th>⠠⠍⠁⠭</th><td>⠈⠯</td></tr></table></body></html>"#;
 
 	const TEXTUAL: &str = r#"rend:accessMode="textual""#;
@@ -202,6 +202,10 @@ mod book_tests {
 		let page = document.buffer.markers.iter().find(|marker| marker.mtype == MarkerType::PageBreak).expect("a page");
 		assert_eq!(page.text, "1");
 		assert_eq!(page.reference, "1");
+		let list = &document.nav_lists[0];
+		assert_eq!((list.name.as_str(), list.items[0].name.as_str()), ("Max", "Zoo"));
+		let line = document.buffer.content.chars().skip(list.items[0].offset.get()).take(7).collect::<String>();
+		assert_eq!(line, "Max was");
 	}
 
 	#[test]

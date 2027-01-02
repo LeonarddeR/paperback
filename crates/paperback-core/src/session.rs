@@ -362,6 +362,15 @@ pub struct LinkListFfi {
 	pub closest_index: i32,
 }
 
+/// A list a book has besides its contents and pages, such as its illustrations or maps.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(Debug, Clone)]
+pub struct BookList {
+	/// What the book calls it.
+	pub name: String,
+	pub entries: LinkListFfi,
+}
+
 // uniffi::export reads attributes literally and does not see through cfg_attr, so the whole block is behind the feature.
 #[cfg(feature = "uniffi")]
 #[uniffi::export]

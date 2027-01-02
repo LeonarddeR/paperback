@@ -4,13 +4,16 @@ struct ElementsView: View {
 	@Environment(AppViewModel.self) private var viewModel
 	@Environment(\.dismiss) private var dismiss
 	@State private var tab = 0
+	/// Where the lists a book has of its own start, after the headings and the links.
+	private static let firstBookListTab = 2
 
 	var body: some View {
 		Group {
 			if let session = viewModel.activeSession {
 				let headings = session.getHeadingTreeFfi(position: viewModel.reading.ttsPosition)
 				let links = session.getLinkListFfi(position: viewModel.reading.ttsPosition)
-				if headings.items.isEmpty && links.items.isEmpty {
+				let bookLists = session.bookLists(position: viewModel.reading.ttsPosition)
+				if headings.items.isEmpty && links.items.isEmpty && bookLists.isEmpty {
 					emptyView
 				} else {
 					VStack(spacing: 0) {
@@ -20,6 +23,9 @@ struct ElementsView: View {
 							Text(t("Headings")).tag(0)
 							// TRANSLATORS: Tab showing the document's list of links
 							Text(t("Links")).tag(1)
+							ForEach(Array(bookLists.enumerated()), id: \.offset) { index, list in
+								Text(list.name).tag(index + Self.firstBookListTab)
+							}
 						}
 						.pickerStyle(.wheel)
 						.labelsHidden()
@@ -33,15 +39,10 @@ struct ElementsView: View {
 									Text(item.text)
 								}
 							}
+						} else if bookLists.indices.contains(tab - Self.firstBookListTab) {
+							flatList(bookLists[tab - Self.firstBookListTab].entries.items)
 						} else {
-							List(links.items, id: \.offset) { item in
-								Button {
-									viewModel.reading.goToPosition(item.offset, announce: true)
-									dismiss()
-								} label: {
-									Text(item.text)
-								}
-							}
+							flatList(links.items)
 						}
 					}
 				}
@@ -53,6 +54,18 @@ struct ElementsView: View {
 		.navigationTitle(t("Elements"))
 		.navigationBarTitleDisplayMode(.inline)
 		.sheetAccessibilityFocus(title: t("Elements"))
+	}
+
+	/// Rows are told apart by their place in the list, since two can lead to the same position.
+	private func flatList(_ items: [LinkListItemFfi]) -> some View {
+		List(Array(items.enumerated()), id: \.offset) { _, item in
+			Button {
+				viewModel.reading.goToPosition(item.offset, announce: true)
+				dismiss()
+			} label: {
+				Text(item.text)
+			}
+		}
 	}
 
 	@ViewBuilder private var emptyView: some View {

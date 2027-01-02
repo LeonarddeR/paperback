@@ -144,7 +144,7 @@ pub(super) fn parse_nav_item(
 	Some(item)
 }
 
-fn extract_link_text(link: Node<'_, '_>) -> String {
+pub(super) fn extract_link_text(link: Node<'_, '_>) -> String {
 	let text = collect_element_text(link);
 	trim_string(&collapse_whitespace(&text))
 }

@@ -1,7 +1,7 @@
 use std::{collections::HashSet, ops::Range};
 
 use super::{
-	Document, DocumentBuffer, Marker, MarkerType, TocItem, is_heading_marker,
+	Document, DocumentBuffer, Marker, MarkerType, NavList, TocItem, is_heading_marker,
 	position::{DocLen, DocPos},
 };
 use crate::{export::link_span_end, parser::convert::block_spans::LINE_BREAK};
@@ -46,6 +46,12 @@ impl Document {
 		}
 		let mut out = Self::new().with_title(self.title.clone()).with_author(self.author.clone());
 		out.toc_items = self.toc_items.iter().filter_map(|item| rebase_toc(item, &rebase)).collect();
+		for list in &self.nav_lists {
+			let items: Vec<TocItem> = list.items.iter().filter_map(|item| rebase_toc(item, &rebase)).collect();
+			if !items.is_empty() {
+				out.nav_lists.push(NavList { name: list.name.clone(), items });
+			}
+		}
 		let dropped_fragments: HashSet<&str> = self
 			.id_positions
 			.iter()
@@ -384,6 +390,11 @@ mod tests {
 		dropped.children.push(TocItem::new("Orphan".to_string(), String::new(), pos(12)));
 		let kept = TocItem::new("Kept".to_string(), String::new(), pos(12));
 		doc.toc_items = vec![dropped, kept];
+		let entry = |name: &str, at| TocItem::new(name.to_string(), String::new(), pos(at));
+		doc.nav_lists = vec![
+			NavList { name: "Maps".to_string(), items: vec![entry("Valley", 0), entry("River", 13)] },
+			NavList { name: "Plates".to_string(), items: vec![entry("Mill", 2)] },
+		];
 		doc.id_positions.insert("before".to_string(), pos(2));
 		doc.id_positions.insert("inside".to_string(), pos(14));
 		doc.id_positions.insert("at_end".to_string(), pos(16));
@@ -391,6 +402,9 @@ mod tests {
 		assert_eq!(out.toc_items.len(), 1);
 		assert_eq!(out.toc_items[0].name, "Kept");
 		assert_eq!(out.toc_items[0].offset, 2);
+		assert_eq!(out.nav_lists.len(), 1, "a list with nothing in the range goes");
+		assert_eq!(out.nav_lists[0].name, "Maps");
+		assert_eq!(out.nav_lists[0].items.iter().map(|item| item.offset).collect::<Vec<_>>(), [3]);
 		assert!(!out.id_positions.contains_key("before"));
 		assert_eq!(out.id_positions.get("inside").copied(), Some(pos(4)));
 		assert!(!out.id_positions.contains_key("at_end"));

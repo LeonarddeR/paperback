@@ -24,7 +24,7 @@ pub use position::{ContentBytePos, DocLen, DocPos};
 pub(crate) use rendition::hash;
 pub use rendition::{Rendition, RenditionPlace, Renditions, Stretch, rendition_beside};
 pub use stats::DocumentStats;
-pub use toc::TocItem;
+pub use toc::{NavList, TocItem};
 
 #[derive(Debug, Clone)]
 pub struct Document {
@@ -32,6 +32,7 @@ pub struct Document {
 	pub author: String,
 	pub buffer: DocumentBuffer,
 	pub toc_items: Vec<TocItem>,
+	pub nav_lists: Vec<NavList>,
 	pub id_positions: HashMap<String, DocPos>,
 	pub spine_items: Vec<String>,
 	pub manifest_items: HashMap<String, String>,
@@ -57,6 +58,7 @@ impl Document {
 			author: String::new(),
 			buffer: DocumentBuffer::new(),
 			toc_items: Vec::new(),
+			nav_lists: Vec::new(),
 			id_positions: HashMap::new(),
 			spine_items: Vec::new(),
 			manifest_items: HashMap::new(),
@@ -82,7 +84,7 @@ impl Document {
 		self
 	}
 
-	/// The one way to edit a document's text: everything holding a position into it moves along, the table of contents, the link targets, a recording's clips and the file's own reading position and notes as well as the markers, which are sorted again afterwards.
+	/// The one way to edit a document's text: everything holding a position into it moves along, the table of contents and other lists, the link targets, a recording's clips and the file's own reading position and notes as well as the markers, which are sorted again afterwards.
 	pub fn replace_ranges(&mut self, edits: Vec<Edit>) -> ReplaceOutcome {
 		let outcome = self.buffer.replace_ranges(edits);
 		if outcome.is_empty() {
@@ -102,7 +104,8 @@ impl Document {
 			*position = outcome.shift(*position);
 		}
 		// Left behind, every entry after a recognized page pointed into the text before it.
-		let mut toc: Vec<&mut TocItem> = self.toc_items.iter_mut().collect();
+		let lists = self.nav_lists.iter_mut().flat_map(|list| &mut list.items);
+		let mut toc: Vec<&mut TocItem> = self.toc_items.iter_mut().chain(lists).collect();
 		while let Some(item) = toc.pop() {
 			item.offset = outcome.shift(item.offset);
 			toc.extend(item.children.iter_mut());
@@ -370,6 +373,16 @@ mod tests {
 		doc.set_audio(builder.build());
 		assert_eq!(doc.stats().audio_file_count, 2);
 		assert_eq!(doc.stats().audio_total_duration_ms, None);
+	}
+
+	#[test]
+	fn the_entries_of_a_books_lists_follow_an_edit() {
+		let mut doc = Document::new();
+		doc.set_buffer(DocumentBuffer::with_content("cover picture mill".to_string()));
+		let mill = TocItem::new("Mill".to_string(), String::new(), 14.into());
+		doc.nav_lists = vec![NavList { name: "Illustrations".to_string(), items: vec![mill] }];
+		doc.replace_ranges(vec![Edit { start: 6.into(), end: 14.into(), text: String::new() }]);
+		assert_eq!(doc.nav_lists[0].items[0].offset, 6);
 	}
 
 	#[test]

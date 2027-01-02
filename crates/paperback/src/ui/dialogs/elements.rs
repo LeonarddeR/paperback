@@ -23,6 +23,7 @@ const VIEW_LINKS: u32 = 1;
 const VIEW_PAGES: u32 = 2;
 const VIEW_TABLES: u32 = 3;
 const VIEW_LISTS: u32 = 4;
+const FIRST_BOOK_LIST_VIEW: u32 = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ElementsKind {
@@ -77,7 +78,7 @@ fn show_elements_dialog_dv(parent: &Frame, data: ElementsData) -> Option<(DocPos
 	let _destroy = super::DestroyOnDrop(dialog);
 	let flat_labels = Rc::new(RefCell::new(Vec::new()));
 	let ElementsDialogUiDv { content_sizer, view_choice, headings_tree, content_list } =
-		build_elements_dialog_ui_dv(dialog, Rc::clone(&flat_labels));
+		build_elements_dialog_ui_dv(dialog, &data.views, Rc::clone(&flat_labels));
 	let (selected_offset, item_offsets) = populate_elements_dialog_dv(&data.tree, headings_tree);
 	let item_offsets = Rc::new(item_offsets);
 	let views = Rc::new(data.views);
@@ -115,7 +116,11 @@ fn show_elements_dialog_dv(parent: &Frame, data: ElementsData) -> Option<(DocPos
 }
 
 #[cfg(not(target_os = "windows"))]
-fn build_elements_dialog_ui_dv(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>>) -> ElementsDialogUiDv {
+fn build_elements_dialog_ui_dv(
+	dialog: Dialog,
+	views: &FlatViews,
+	flat_labels: Rc<RefCell<Vec<String>>>,
+) -> ElementsDialogUiDv {
 	let padding = super::dialog_padding(&dialog);
 	let content_sizer = BoxSizer::builder(Orientation::Vertical).build();
 	let choice_sizer = BoxSizer::builder(Orientation::Horizontal).build();
@@ -133,6 +138,9 @@ fn build_elements_dialog_ui_dv(dialog: Dialog, flat_labels: Rc<RefCell<Vec<Strin
 	view_choice.append(&t("Tables"));
 	// TRANSLATORS: Choice option in the view dropdown to show the list of lists
 	view_choice.append(&t("Lists"));
+	for name in views.book_list_names() {
+		view_choice.append(name);
+	}
 	view_choice.set_selection(VIEW_HEADINGS);
 	choice_sizer.add(&choice_label, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, padding);
 	choice_sizer.add(&view_choice, 1, SizerFlag::Expand, 0);
@@ -348,7 +356,7 @@ fn show_elements_dialog_wx(parent: &Frame, data: ElementsData) -> Option<(DocPos
 	let _destroy = super::DestroyOnDrop(dialog);
 	let flat_labels = Rc::new(RefCell::new(Vec::new()));
 	let ElementsDialogUi { content_sizer, view_choice, headings_tree, content_list } =
-		build_elements_dialog_ui(dialog, Rc::clone(&flat_labels));
+		build_elements_dialog_ui(dialog, &data.views, Rc::clone(&flat_labels));
 	let selected_offset = populate_elements_dialog(&data.tree, headings_tree);
 	let views = Rc::new(data.views);
 	bind_elements_view_toggle(*parent, view_choice, headings_tree, content_list, dialog, &views, &flat_labels);
@@ -366,7 +374,11 @@ fn show_elements_dialog_wx(parent: &Frame, data: ElementsData) -> Option<(DocPos
 }
 
 #[cfg(target_os = "windows")]
-fn build_elements_dialog_ui(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>>) -> ElementsDialogUi {
+fn build_elements_dialog_ui(
+	dialog: Dialog,
+	views: &FlatViews,
+	flat_labels: Rc<RefCell<Vec<String>>>,
+) -> ElementsDialogUi {
 	let padding = super::dialog_padding(&dialog);
 	let content_sizer = BoxSizer::builder(Orientation::Vertical).build();
 	let choice_sizer = BoxSizer::builder(Orientation::Horizontal).build();
@@ -384,6 +396,9 @@ fn build_elements_dialog_ui(dialog: Dialog, flat_labels: Rc<RefCell<Vec<String>>
 	view_choice.append(&t("Tables"));
 	// TRANSLATORS: Choice option in the view dropdown to show the list of lists
 	view_choice.append(&t("Lists"));
+	for name in views.book_list_names() {
+		view_choice.append(name);
+	}
 	view_choice.set_selection(VIEW_HEADINGS);
 	choice_sizer.add(&choice_label, 0, SizerFlag::AlignCenterVertical | SizerFlag::Right, padding);
 	choice_sizer.add(&view_choice, 1, SizerFlag::Expand, 0);

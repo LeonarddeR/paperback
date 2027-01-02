@@ -80,6 +80,10 @@ pub(crate) fn back_translate_document(document: &mut Document, translator: &Tran
 		*position = moved(*position);
 	}
 	move_toc(&mut document.toc_items, translator, &moved);
+	for list in &mut document.nav_lists {
+		list.name = translate_text(translator, &list.name);
+		move_toc(&mut list.items, translator, &moved);
+	}
 }
 
 /// Back-translates braille, such as a heading's text or a page's number, and leaves alone what holds none.
