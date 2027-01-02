@@ -10,7 +10,7 @@ pub struct PageNumbers {
 }
 
 /// Project Gutenberg's books number their pages as the transcriber marked them in the text, like `[8]` or `-8-`.
-fn without_decoration(number: &str) -> &str {
+pub fn without_decoration(number: &str) -> &str {
 	let bare = number.trim_matches(|c: char| c.is_whitespace() || "[](){}-\u{2013}\u{2014}.,:".contains(c));
 	if bare.is_empty() { number.trim() } else { bare }
 }

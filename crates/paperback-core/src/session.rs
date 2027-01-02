@@ -16,6 +16,7 @@ use crate::{
 use crate::{document::PageLayout, util::encoding::TextEncoding};
 
 mod audio;
+pub mod braille;
 mod chapter;
 mod export;
 mod find_all;
@@ -31,6 +32,7 @@ mod window;
 
 pub use find_all::{FindAllLine, FindSpan};
 pub use page_numbers::PageNumbers;
+pub(crate) use page_numbers::without_decoration;
 pub use selection::{ExpandOutcome, IncrementalSelection, LineBoundsFn, ReduceOutcome, SelectionStep, SelectionUnit};
 pub use window::{ParagraphFormat, PicturePlace, WHOLE_DOCUMENT_LEN, WINDOW_LEN, WindowSlice};
 
