@@ -73,3 +73,21 @@ fn a_number_used_twice_leads_to_the_next_page_with_it() {
 fn a_number_used_once_is_found_from_its_own_page() {
 	assert_eq!(book(&["1", "2"]).page_numbers().find("2", 2), Some(2));
 }
+
+#[test]
+fn brackets_and_dashes_around_a_number_are_left_out() {
+	let numbers = book(&["[8]", "-9-", "10.", "(iv)", "A-1", "--"]).page_numbers();
+	let all: Vec<_> = (1..=numbers.count()).map(|page| numbers.get(page).unwrap()).collect();
+	assert_eq!(all, ["8", "9", "10", "iv", "A-1", "--"]);
+	assert_eq!(numbers.find("8", 0), Some(1));
+	assert_eq!(numbers.find("-9", 0), None, "which moves back nine pages");
+}
+
+#[test]
+fn a_word_before_a_number_can_be_left_out() {
+	let numbers = book(&["[S. 5]", "[S. 6]", "Plate 7", "7"]).page_numbers();
+	assert_eq!(numbers.get(1), Some("S. 5"));
+	assert_eq!(numbers.find("6", 0), Some(2));
+	assert_eq!(numbers.find("s. 6", 0), Some(2));
+	assert_eq!(numbers.find("7", 0), Some(4), "the page called just that comes first");
+}

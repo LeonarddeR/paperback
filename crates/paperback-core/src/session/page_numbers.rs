@@ -9,10 +9,22 @@ pub struct PageNumbers {
 	from_book: bool,
 }
 
+/// Project Gutenberg's books number their pages as the transcriber marked them in the text, like `[8]` or `-8-`.
+fn without_decoration(number: &str) -> &str {
+	let bare = number.trim_matches(|c: char| c.is_whitespace() || "[](){}-\u{2013}\u{2014}.,:".contains(c));
+	if bare.is_empty() { number.trim() } else { bare }
+}
+
 impl PageNumbers {
 	/// `numbers` has one per page; when all are empty, the pages are counted.
 	#[must_use]
-	pub fn from_book(numbers: Vec<String>) -> Self {
+	pub fn from_book(mut numbers: Vec<String>) -> Self {
+		for number in &mut numbers {
+			let bare = without_decoration(number);
+			if bare.len() < number.len() {
+				*number = bare.to_string();
+			}
+		}
 		if numbers.iter().all(String::is_empty) {
 			return Self { numbers: (1..=numbers.len()).map(|page| page.to_string()).collect(), from_book: false };
 		}
@@ -42,7 +54,7 @@ impl PageNumbers {
 		self.numbers.iter().rev().map(String::as_str).find(|number| !number.is_empty())
 	}
 
-	/// The 1-based page called `number`: the first after the page `current`, or else the first from the start. Case counts only when it tells two pages apart.
+	/// The 1-based page called `number`: the first after the page `current`, or else the first from the start. Case counts only when it tells two pages apart, and a word before the number, as in `S. 5`, can be left out.
 	#[must_use]
 	pub fn find(&self, number: &str, current: i32) -> Option<i32> {
 		let number = number.trim();
@@ -54,7 +66,12 @@ impl PageNumbers {
 		let lower = number.to_lowercase();
 		let index = pages()
 			.find(|&index| self.numbers[index] == number)
-			.or_else(|| pages().find(|&index| self.numbers[index].to_lowercase() == lower))?;
+			.or_else(|| pages().find(|&index| self.numbers[index].to_lowercase() == lower))
+			.or_else(|| {
+				pages().find(|&index| {
+					self.numbers[index].split_whitespace().last().is_some_and(|last| last.to_lowercase() == lower)
+				})
+			})?;
 		i32::try_from(index + 1).ok()
 	}
 }
