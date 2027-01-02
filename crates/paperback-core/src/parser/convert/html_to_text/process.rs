@@ -64,11 +64,7 @@ impl HtmlToText {
 					}
 					// A table laying out the page is read as the blocks in its cells, which the usual handling below does.
 					if tag_name == "table" && !is_layout_table(node) {
-						if self.flags.contains(ProcessingFlags::IN_BODY)
-							&& let Some(id) = element.attr("id").or_else(|| element.attr("name"))
-						{
-							self.id_positions.insert(id.to_string(), self.text.get_current_text_position());
-						}
+						self.record_id(node);
 						self.handle_table(node, document);
 						continue;
 					}
@@ -120,7 +116,7 @@ impl HtmlToText {
 		}
 		let block = element.attr("display") == Some("block");
 		if block {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 		}
 		let offset = self.text.get_current_text_position();
 		// Descendant ids also need an anchor because this subtree is not traversed again.
@@ -140,7 +136,7 @@ impl HtmlToText {
 	}
 
 	fn handle_table(&mut self, node: NodeRef<'_, Node>, document: &Html) {
-		self.text.finalize_current_line();
+		self.end_line_before_block();
 		self.blocks.drop_break_at(self.text.get_current_text_position());
 		let table_html = Self::serialize_node(node, document);
 		let start_offset = self.text.get_current_text_position();
@@ -167,6 +163,24 @@ impl HtmlToText {
 		self.tables.push(TableInfo { offset: start_offset, text: table_caption, html_content: table_html, length });
 	}
 
+	fn record_id(&mut self, node: NodeRef<'_, Node>) {
+		let element = ElementRef::wrap(node);
+		if self.flags.contains(ProcessingFlags::IN_BODY)
+			&& let Some(id) = element.and_then(|element| element.attr("id").or_else(|| element.attr("name")))
+		{
+			self.id_positions.insert(id.to_string(), self.text.get_current_text_position());
+			self.trailing_ids.push(id, &self.text);
+		}
+	}
+
+	/// Takes the ids at the end of the line along to the block.
+	fn end_line_before_block(&mut self) {
+		let ids = self.trailing_ids.take(&self.text);
+		self.text.finalize_current_line();
+		let position = self.text.get_current_text_position();
+		self.id_positions.extend(ids.into_iter().map(|id| (id, position)));
+	}
+
 	fn handle_element_opening(&mut self, tag_name: &str, node: NodeRef<'_, Node>, document: &Html) {
 		if is_block_element(tag_name) {
 			self.blocks.drop_break_at(self.text.get_current_text_position());
@@ -176,9 +190,7 @@ impl HtmlToText {
 		}
 		if let Node::Element(element) = node.value() {
 			if self.flags.contains(ProcessingFlags::IN_BODY) {
-				if let Some(id) = element.attr("id").or_else(|| element.attr("name")) {
-					self.id_positions.insert(id.to_string(), self.text.get_current_text_position());
-				}
+				self.record_id(node);
 				if let Some((image_text, mut info, is_figure)) =
 					Self::described_image(tag_name, node, &self.content_images)
 				{
@@ -217,12 +229,13 @@ impl HtmlToText {
 			self.title = trim_string(&collapse_whitespace(&self.title));
 		} else if tag_name == "body" {
 			self.flags.insert(ProcessingFlags::IN_BODY);
+			self.record_id(node);
 		} else if tag_name == "pre" {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 			self.format_spans.open(&FormatKind::Preformatted, self.text.get_current_text_position());
 			self.text.start_preserve_whitespace();
 		} else if tag_name == "hr" && self.flags.contains(ProcessingFlags::IN_BODY) {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 			let offset = self.text.get_current_text_position();
 			let line = LineBuilder::separator_line();
 			self.text.push_str(line);
@@ -257,7 +270,7 @@ impl HtmlToText {
 
 	fn handle_list_item(&mut self, tag_name: &str, node: NodeRef<'_, Node>, document: &Html) {
 		if tag_name == "li" {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 			let li_text = Self::get_element_text(node, document);
 			let offset = self.text.get_current_text_position();
 			let mut number = None;
@@ -303,7 +316,7 @@ impl HtmlToText {
 				}
 			}
 			if item_count > 0 {
-				self.text.finalize_current_line();
+				self.end_line_before_block();
 				self.open_lists.push(Some(self.lists.len()));
 				self.lists.push(ListInfo {
 					offset: self.text.get_current_text_position(),
@@ -326,7 +339,7 @@ impl HtmlToText {
 			&& let Some(level) = level_char.to_digit(10)
 			&& (1..=6).contains(&level)
 		{
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 			let heading_offset = self.text.get_current_text_position();
 			let heading_text = Self::get_element_text(node, document);
 			if !heading_text.is_empty() {

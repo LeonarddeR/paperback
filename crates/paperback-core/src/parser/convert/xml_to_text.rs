@@ -2,7 +2,10 @@ use std::collections::{HashMap, HashSet};
 
 use roxmltree::{Document, ParsingOptions};
 
-use super::{block_spans::BlockSpans, format_spans::FormatSpans, line_builder::LineBuilder, list_style::ListStyle};
+use super::{
+	block_spans::BlockSpans, format_spans::FormatSpans, line_builder::LineBuilder, list_style::ListStyle,
+	trailing_ids::TrailingIds,
+};
 use crate::{
 	document::DocPos,
 	parser::ConverterOutput,
@@ -16,6 +19,7 @@ use crate::{
 pub struct XmlToText {
 	text: LineBuilder,
 	id_positions: HashMap<String, DocPos>,
+	trailing_ids: TrailingIds,
 	headings: Vec<HeadingInfo>,
 	links: Vec<LinkInfo>,
 	images: Vec<ImageInfo>,
@@ -214,6 +218,7 @@ impl XmlToText {
 	pub fn clear(&mut self) {
 		self.text.clear();
 		self.id_positions.clear();
+		self.trailing_ids = TrailingIds::default();
 		self.headings.clear();
 		self.links.clear();
 		self.images.clear();

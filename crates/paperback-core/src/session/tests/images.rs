@@ -82,7 +82,7 @@ fn write_epub(path: &Path) {
 	<spine><itemref idref="plate"/><itemref idref="chapter"/></spine>
 </package>"#;
 	let plate = br#"<?xml version="1.0"?>
-<html xmlns="http://www.w3.org/1999/xhtml"><body><div><img src="../Images/plate.png"/></div></body></html>"#;
+<html xmlns="http://www.w3.org/1999/xhtml"><body id="plates"><div><img id="plate1" src="../Images/plate.png"/></div></body></html>"#;
 	let chapter = br#"<?xml version="1.0"?>
 <html xmlns="http://www.w3.org/1999/xhtml"><body><p>Chapter text.</p><p><img src="../Images/fig.png" alt="Figure one"/></p></body></html>"#;
 	write_zip(
@@ -110,6 +110,18 @@ fn an_epub_picture_resolves_against_its_chapter() {
 	let out = dir.join("fig.png");
 	session.save_image(at, &out.to_string_lossy()).unwrap();
 	assert_eq!(fs::read(&out).unwrap(), PICTURE);
+}
+
+#[test]
+fn an_anchor_on_an_epub_picture_page_leads_to_the_page() {
+	let dir = TempDir::new("images");
+	let epub = dir.join("book.epub");
+	write_epub(&epub);
+	let session = open(&epub);
+	let chapter = position_of(&session, "Chapter text.");
+	for name in ["plates", "plate1"] {
+		assert_eq!(session.find_anchor(name, chapter), Some(DocPos::ZERO), "{name}");
+	}
 }
 
 /// A picture book's plates carry no description, so the page's own markup is the only thing that says which picture it shows.

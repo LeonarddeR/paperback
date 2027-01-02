@@ -205,7 +205,7 @@ pub(super) fn convert_spine_items(
 	let image_sections: Vec<bool> =
 		ok_entries.iter().map(|(_, item, section)| section_is_image(item, section)).collect();
 	let image_placeholder = format!("[{}]", t("Image"));
-	// A replaced section's converter markers and id positions point into the dropped text, so they are not applied below.
+	// A replaced section's converter markers point into the dropped text, so they are not applied below, and its ids all lead to the picture.
 	let mut replaced = vec![false; ok_entries.len()];
 	let texts: Vec<String> = ok_entries
 		.iter_mut()
@@ -245,13 +245,13 @@ pub(super) fn convert_spine_items(
 			};
 			buffer.add_marker(Marker::new(MarkerType::Image, section_start).with_reference(source));
 		}
+		for (id, relative) in &section.id_positions {
+			let absolute = if *was_replaced { section_start } else { section_start + relative.from_start() };
+			// Keep the first occurrence for bare ids to avoid later sections overwriting earlier ones.
+			id_positions.entry(id.clone()).or_insert(absolute);
+			id_positions.insert(format!("{}#{id}", item.path), absolute);
+		}
 		if !was_replaced {
-			for (id, relative) in &section.id_positions {
-				let absolute = section_start + relative.from_start();
-				// Keep the first occurrence for bare ids to avoid later sections overwriting earlier ones.
-				id_positions.entry(id.clone()).or_insert(absolute);
-				id_positions.insert(format!("{}#{id}", item.path), absolute);
-			}
 			add_converter_markers_excluding_links(&mut buffer, section, section_start, &|source| {
 				split_href(&resolve_href(&item.path, source)).0
 			});

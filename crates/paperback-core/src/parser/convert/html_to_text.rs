@@ -5,7 +5,7 @@ use scraper::Html;
 
 use super::{
 	block_spans::BlockSpans, format_spans::FormatSpans, formula::LinkFormula, line_builder::LineBuilder,
-	list_style::ListStyle,
+	list_style::ListStyle, trailing_ids::TrailingIds,
 };
 use crate::{
 	document::DocPos,
@@ -35,6 +35,7 @@ pub enum HtmlSourceMode {
 pub struct HtmlToText {
 	text: LineBuilder,
 	id_positions: HashMap<String, DocPos>,
+	trailing_ids: TrailingIds,
 	headings: Vec<HeadingInfo>,
 	links: Vec<LinkInfo>,
 	images: Vec<ImageInfo>,
@@ -199,6 +200,7 @@ impl HtmlToText {
 	pub fn clear(&mut self) {
 		self.text.clear();
 		self.id_positions.clear();
+		self.trailing_ids = TrailingIds::default();
 		self.headings.clear();
 		self.links.clear();
 		self.images.clear();

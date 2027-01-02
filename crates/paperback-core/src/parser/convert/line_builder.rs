@@ -89,6 +89,11 @@ impl LineBuilder {
 		&self.current_line
 	}
 
+	/// How many bytes of text there are, without the space at the end.
+	pub(super) fn text_end(&self) -> usize {
+		self.text.len() + self.current_line.trim_end().len()
+	}
+
 	pub(super) fn push_str(&mut self, text: &str) {
 		self.current_len.push(text);
 		self.current_line.push_str(text);

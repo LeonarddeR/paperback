@@ -6,6 +6,7 @@ pub(crate) mod image_text;
 pub(crate) mod layout_table;
 mod line_builder;
 mod list_style;
+mod trailing_ids;
 
 pub mod html_to_text;
 pub mod table_text;

@@ -66,13 +66,21 @@ impl XmlToText {
 		}
 	}
 
-	/// Headings, list items, tables and `<hr>` finalize the line while opening, moving the position past where the id was first captured.
-	fn resync_id_position(&mut self, node: Node<'_, '_>, position: DocPos) {
+	fn record_id(&mut self, node: Node<'_, '_>) {
 		if self.in_body
 			&& let Some(id) = node.attribute("id").or_else(|| node.attribute("name"))
 		{
-			self.id_positions.insert(id.to_string(), position);
+			self.id_positions.insert(id.to_string(), self.text.get_current_text_position());
+			self.trailing_ids.push(id, &self.text);
 		}
+	}
+
+	/// Takes the ids at the end of the line along to the block.
+	fn end_line_before_block(&mut self) {
+		let ids = self.trailing_ids.take(&self.text);
+		self.text.finalize_current_line();
+		let position = self.text.get_current_text_position();
+		self.id_positions.extend(ids.into_iter().map(|id| (id, position)));
 	}
 
 	/// `<a>` and `<table>` don't recurse, so without this a DAISY SMIL `<par>` anchored to a child (a narrated `<em>` inside a link) loses its audio clip.
@@ -99,11 +107,7 @@ impl XmlToText {
 			self.blocks.open(tag_name, self.text.get_current_text_position());
 		}
 		// Before the tag handling below, which (notably for `<a>`) can push this element's text and shift the position past its start.
-		if self.in_body
-			&& let Some(id) = node.attribute("id").or_else(|| node.attribute("name"))
-		{
-			self.id_positions.insert(id.to_string(), self.text.get_current_text_position());
-		}
+		self.record_id(node);
 		// A table laying out the page is read as the blocks in its cells, which the usual handling below does.
 		if Self::tag_is(tag_name, "table") && !is_layout_table(node) {
 			self.handle_table_xml(node);
@@ -116,9 +120,8 @@ impl XmlToText {
 			return true;
 		}
 		if Self::tag_is(tag_name, "hr") && self.in_body {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 			let offset = self.text.get_current_text_position();
-			self.resync_id_position(node, offset);
 			let line = LineBuilder::separator_line();
 			self.text.push_str(line);
 			self.text.finalize_current_line();
@@ -185,8 +188,9 @@ impl XmlToText {
 			|| Self::tag_is(tag_name, "rearmatter")
 		{
 			self.in_body = true;
+			self.record_id(node);
 		} else if Self::tag_is(tag_name, "pre") {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 			self.format_spans.open(&FormatKind::Preformatted, self.text.get_current_text_position());
 			self.text.start_preserve_whitespace();
 		} else if Self::tag_is(tag_name, "code") {
@@ -311,10 +315,9 @@ impl XmlToText {
 		};
 		let block = node.attribute("display") == Some("block");
 		if block {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 		}
 		let offset = self.text.get_current_text_position();
-		self.resync_id_position(node, offset);
 		self.record_descendant_ids(node, offset);
 		let length = DocLen::of(&rendered);
 		self.text.push_str(&rendered);
@@ -325,10 +328,9 @@ impl XmlToText {
 	}
 
 	fn handle_table_xml(&mut self, node: Node<'_, '_>) {
-		self.text.finalize_current_line();
+		self.end_line_before_block();
 		let table_xml = node.document().input_text()[node.range()].to_string();
 		let start_offset = self.text.get_current_text_position();
-		self.resync_id_position(node, start_offset);
 		self.record_descendant_ids(node, start_offset);
 		// Lines are pushed verbatim so tab separators and empty cells survive whitespace collapsing.
 		let render = table_render_bundle(&table_xml, self.render_tables_inline);
@@ -354,8 +356,7 @@ impl XmlToText {
 	}
 
 	fn handle_list_item_xml(&mut self, node: Node<'_, '_>) {
-		self.text.finalize_current_line();
-		self.resync_id_position(node, self.text.get_current_text_position());
+		self.end_line_before_block();
 		let li_text = collect_element_text(node);
 		let offset = self.text.get_current_text_position();
 		let mut number = None;
@@ -392,9 +393,8 @@ impl XmlToText {
 			}
 		}
 		if item_count > 0 {
-			self.text.finalize_current_line();
+			self.end_line_before_block();
 			let offset = self.text.get_current_text_position();
-			self.resync_id_position(node, offset);
 			self.open_lists.push(Some(self.lists.len()));
 			self.lists.push(ListInfo { offset, item_count, length: DocLen::ZERO, opening_tag });
 		} else {
@@ -411,9 +411,8 @@ impl XmlToText {
 			{
 				let level = level_char as u8 - b'0';
 				if (1..=6).contains(&level) {
-					self.text.finalize_current_line();
+					self.end_line_before_block();
 					let heading_offset = self.text.get_current_text_position();
-					self.resync_id_position(node, heading_offset);
 					let text = collect_element_text(node);
 					if !text.is_empty() {
 						let normalized = trim_string(&collapse_whitespace(&text));

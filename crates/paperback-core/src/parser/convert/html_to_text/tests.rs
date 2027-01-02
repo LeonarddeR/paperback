@@ -497,3 +497,39 @@ fn a_page_laid_out_in_a_table_reads_as_its_text() {
 	assert_eq!(headings, ["Chapter One", "Chapter Two"]);
 	assert!(converter.get_text().lines().any(|line| line == "The first paragraph mentions a lantern."));
 }
+
+fn text_and_ids(html: &str) -> (String, HashMap<String, DocPos>) {
+	let mut converter = HtmlToText::new();
+	converter.convert(html, HtmlSourceMode::NativeHtml);
+	(converter.take_text(), converter.get_id_positions().clone())
+}
+
+/// A line ends where a block starts, so an id on the block or just before it is on the new line.
+#[rstest]
+#[case(r#"<h2 id="x">Next</h2>"#)]
+#[case(r#"<a id="x"></a><h2>Next</h2>"#)]
+#[case(r#"<a id="x"></a> <h2>Next</h2>"#)]
+#[case(r#"<section id="x"><h2>Next</h2></section>"#)]
+#[case(r#"<ul id="x"><li>Next</li></ul>"#)]
+#[case(r#"<ul><li id="x">Next</li></ul>"#)]
+#[case(r#"<hr id="x"/>"#)]
+#[case(r#"<pre id="x">Next</pre>"#)]
+#[case(r#"<table id="x"><tr><th>Next</th><td>One</td></tr></table>"#)]
+fn an_id_where_a_block_starts_is_on_the_line_of_the_block(#[case] block: &str) {
+	let (text, ids) = text_and_ids(&format!("<html><body>See below.{block}</body></html>"));
+	assert_eq!(ids["x"], "See below.\n".len(), "{text:?}");
+}
+
+#[rstest]
+#[case(r#"<p>Read on.<a id="x"></a></p><h2>Next</h2>"#, 8)]
+#[case(r#"Read <a id="x"></a>on.<h2>Next</h2>"#, 5)]
+fn an_id_among_the_text_before_a_block_stays_there(#[case] body: &str, #[case] position: usize) {
+	let (text, ids) = text_and_ids(&format!("<html><body>{body}</body></html>"));
+	assert_eq!(ids["x"], position, "{text:?}");
+}
+
+#[test]
+fn an_id_on_the_body_is_at_the_start_of_the_text() {
+	let (_, ids) = text_and_ids(r#"<html><head><title>T</title></head><body id="x"><p>Text</p></body></html>"#);
+	assert_eq!(ids.get("x"), Some(&DocPos::ZERO));
+}
