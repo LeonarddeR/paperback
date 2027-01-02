@@ -114,6 +114,9 @@ impl MainWindow {
 				menu_ids::GO_TO_PERCENT => {
 					menu_go::handle_go_to_percent(&frame_copy, &dm, &config, live_region);
 				}
+				menu_ids::GO_TO_ANCHOR => {
+					menu_go::handle_go_to_anchor(&frame_copy, &dm, &config, live_region, from_keyboard);
+				}
 				menu_ids::TOGGLE_WORD_WRAP => {
 					let new_state = {
 						let mut cfg = config.lock().unwrap();

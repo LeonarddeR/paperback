@@ -83,6 +83,7 @@ Paperback stops at the last one of each. If you'd like it to start again from th
 * `Ctrl+P` goes to a page.
 * `Ctrl+G` (`Cmd+L` on macOS) goes to a line.
 * `Ctrl+Shift+G` (`Cmd+Shift+L` on macOS) goes to a percentage.
+* `Ctrl+Shift+A` (`Cmd+Option+A` on macOS) goes to an anchor in an HTML or EPUB document. That's the part after the `#` in a link. Type it without the `#`.
 
 Plenty of ebooks don't have pages at all. Where a book numbers its own pages, usually as the printed book does, Paperback uses those numbers, and you can type one like `xii`. Otherwise it counts the pages from 1. Type `+5` or `-5` to move that many pages from the one you're on.
 
@@ -527,6 +528,7 @@ Add `Shift` to the letters and numbers to go to the previous one.
 * `Ctrl+G` (`Cmd+L` on macOS): Go to a line.
 * `Ctrl+Shift+G` (`Cmd+Shift+L` on macOS): Go to a percentage.
 * `Ctrl+P`: Go to a page.
+* `Ctrl+Shift+A` (`Cmd+Option+A` on macOS): Go to an anchor.
 * `=`: Say how far through the document you are, and the page or time.
 * `Alt+Left` (`Cmd+[` on macOS): Go back.
 * `Alt+Right` (`Cmd+]` on macOS): Go forward.

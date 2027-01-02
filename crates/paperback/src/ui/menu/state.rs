@@ -13,6 +13,7 @@ const DOCUMENT_DEPENDENT_IDS: &[i32] = &[
 	menu_ids::GO_TO_LINE,
 	menu_ids::GO_TO_PERCENT,
 	menu_ids::GO_TO_PAGE,
+	menu_ids::GO_TO_ANCHOR,
 	menu_ids::WORD_COUNT,
 	menu_ids::DOCUMENT_INFO,
 	menu_ids::TABLE_OF_CONTENTS,

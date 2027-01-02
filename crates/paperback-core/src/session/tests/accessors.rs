@@ -84,6 +84,17 @@ fn text_range_and_line_text_extract_expected_content() {
 }
 
 #[test]
+fn line_text_from_leaves_out_what_comes_before_the_position() {
+	let session = session_with_content("1 The mill turns. 2 The miller sleeps.\nRain.");
+	assert_eq!(session.line_text_from(0.into()), "1 The mill turns. 2 The miller sleeps.");
+	assert_eq!(session.line_text_from(18.into()), "2 The miller sleeps.");
+	assert_eq!(session.line_text_from(38.into()), "", "the end of the line");
+	assert_eq!(session.line_text_from(39.into()), "Rain.");
+	assert_eq!(session.line_text_from(999.into()), "");
+	assert_eq!(session_with_content("").line_text_from(0.into()), "");
+}
+
+#[test]
 fn has_headings_checks_specific_and_any_levels() {
 	let session = sample_session(ParserFlags::NONE);
 	assert!(session.has_headings(None));

@@ -135,6 +135,8 @@ actions! {
 	// TRANSLATORS: Name of this keyboard-shortcut action, shown in the Customize Keyboard Shortcuts dialog (its list of assignable actions, and the "Set Shortcut for {}" / conflict-reassignment prompts).
 	GoToPage, Go, t("Go to Page..."), ctrl("P");
 	// TRANSLATORS: Name of this keyboard-shortcut action, shown in the Customize Keyboard Shortcuts dialog (its list of assignable actions, and the "Set Shortcut for {}" / conflict-reassignment prompts).
+	GoToAnchor, Go, t("Go to Anchor..."), ctrl_shift("A"), mac: ctrl_alt("A");
+	// TRANSLATORS: Name of this keyboard-shortcut action, shown in the Customize Keyboard Shortcuts dialog (its list of assignable actions, and the "Set Shortcut for {}" / conflict-reassignment prompts).
 	GoBack, Go, t("Go Back"), alt("Left"), mac: ctrl("[");
 	// TRANSLATORS: Name of this keyboard-shortcut action, shown in the Customize Keyboard Shortcuts dialog (its list of assignable actions, and the "Set Shortcut for {}" / conflict-reassignment prompts).
 	GoForward, Go, t("Go Forward"), alt("Right"), mac: ctrl("]");

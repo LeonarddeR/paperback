@@ -4,8 +4,9 @@ use rusqlite::{Connection, params};
 
 use super::{QchParser, compress::q_compress, file_bytes, stream::write_contents};
 use crate::{
-	document::{MarkerType, ParserContext, TocItem},
+	document::{DocumentHandle, MarkerType, ParserContext, TocItem},
 	parser::Parser,
+	reader_core::nearest_anchor,
 	util::test_support::TempDir,
 };
 
@@ -142,6 +143,15 @@ fn reads_a_book_as_qt_assistant_shows_it() {
 	let clicked = entries[2];
 	assert_eq!(clicked.reference, "/sub/button.html#clicked");
 	assert!(text_at(&text, clicked.offset.get(), 9).starts_with("clicked()"));
+}
+
+#[test]
+fn the_nearest_anchor_is_one_on_the_page() {
+	let dir = TempDir::new("qch-anchor");
+	let path = write_qch(&dir, "widgets.qch", &widgets_project());
+	let document = QchParser.parse(&ParserContext::new(path)).expect("read the book");
+	let clicked = document.id_positions["/sub/button.html#clicked"];
+	assert_eq!(nearest_anchor(&DocumentHandle::new(document), clicked).as_deref(), Some("clicked"));
 }
 
 #[test]

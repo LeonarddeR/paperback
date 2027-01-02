@@ -61,6 +61,8 @@ pub use export_ebraille::show_export_ebraille_dialog;
 mod elements;
 pub use elements::{ElementsData, ElementsKind, show_elements_dialog};
 mod go_to;
+mod go_to_anchor;
+pub use go_to_anchor::show_go_to_anchor_dialog;
 mod go_to_line;
 pub use go_to_line::show_go_to_line_dialog;
 mod go_to_page;

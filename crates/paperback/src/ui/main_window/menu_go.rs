@@ -44,7 +44,7 @@ pub(super) fn handle_go_to_line(
 				};
 				let target_pos = tab.session.position_from_line(i64::from(line));
 				let content = tab.session.get_line_text(target_pos);
-				let message = line_announcement(line, &content);
+				let message = line_announcement(i64::from(line), &content);
 				let update = navigation::move_to_offset_and_record_history(tab, target_pos);
 				(message, update)
 			};
@@ -57,7 +57,7 @@ pub(super) fn handle_go_to_line(
 }
 
 /// Unlike Go to Page, no number prefix: line numbers can be huge and say nothing on their own, so the line's text is read, as Find does.
-fn line_announcement(line: i32, content: &str) -> String {
+fn line_announcement(line: i64, content: &str) -> String {
 	let content = content.trim();
 	if content.is_empty() {
 		// TRANSLATORS: Announced when landing on a blank line; %d is the line number
@@ -160,6 +160,47 @@ pub(super) fn handle_go_to_percent(
 	}
 }
 
+pub(super) fn handle_go_to_anchor(
+	frame: &Frame,
+	dm: &Rc<Mutex<DocumentManager>>,
+	config: &Rc<Mutex<ConfigManager>>,
+	live_region: LiveRegion,
+	from_keyboard: bool,
+) {
+	let _hold = TextHold::new();
+	let Some((path, caret, has_anchors, current)) = dm.lock().unwrap().active_tab().map(|tab| {
+		let caret = navigation::doc_caret(tab);
+		let current = tab.session.nearest_anchor(caret).unwrap_or_default();
+		(tab.file_path.clone(), caret, tab.session.has_anchors(), current)
+	}) else {
+		return;
+	};
+	if !has_anchors {
+		// TRANSLATORS: Announced when "Go to Anchor" is used on a document that has no anchors
+		announce_for_command(live_region, from_keyboard, t("No anchors."));
+		return;
+	}
+	let (dm_for_find, path_for_find) = (Rc::clone(dm), path.clone());
+	let find = move |name: &str| {
+		let dm = dm_for_find.lock().unwrap();
+		let tab = dm.get_tab(dm.find_tab_by_path(&path_for_find)?)?;
+		tab.session.find_anchor(name, caret)
+	};
+	let Some(target) = dialogs::show_go_to_anchor_dialog(frame, &current, live_region, find) else {
+		return;
+	};
+	let (message, update) = {
+		let mut dm_guard = dm.lock().unwrap();
+		let Some(tab) = dm_guard.active_tab_mut().filter(|tab| tab.file_path == path) else {
+			return;
+		};
+		let message = line_announcement(tab.session.line_from_position(target), &tab.session.line_text_from(target));
+		(message, navigation::move_to_offset_and_record_history(tab, target))
+	};
+	navigation::persist_navigation_history(config, Some(&update));
+	announce(live_region, message);
+}
+
 pub(super) fn handle_table_of_contents(
 	frame: &Frame,
 	dm: &Rc<Mutex<DocumentManager>>,
@@ -205,13 +246,7 @@ pub(super) fn handle_table_of_contents(
 
 /// Never read as a page jump: a section at the top of a page shares the page marker's offset, where a "Page N:" prefix would be redundant.
 fn toc_announcement(session: &DocumentSession, offset: DocPos) -> String {
-	let content = session.heading_line_after(offset);
-	if content.trim().is_empty() {
-		// TRANSLATORS: Announced when landing on a blank line; %d is the line number
-		t("Line %d").replacen("%d", &session.line_from_position(offset).to_string(), 1)
-	} else {
-		content.trim().to_string()
-	}
+	line_announcement(session.line_from_position(offset), &session.heading_line_after(offset))
 }
 
 pub(super) fn handle_elements_list(
@@ -254,11 +289,5 @@ fn elements_announcement(session: &DocumentSession, offset: DocPos, kind: dialog
 			return navigation::page_announcement(numbers.get(page), &content);
 		}
 	}
-	let content = session.get_line_text(offset).trim().to_string();
-	if content.is_empty() {
-		// TRANSLATORS: Announced when landing on a blank line; %d is the line number
-		t("Line %d").replacen("%d", &session.line_from_position(offset).to_string(), 1)
-	} else {
-		content
-	}
+	line_announcement(session.line_from_position(offset), &session.get_line_text(offset))
 }

@@ -7,7 +7,7 @@ use crate::{
 	document::{self, DocLen, DocPos, MarkerType},
 	export::annotations::AnnotationEntry,
 	ffi_config::ConfigManagerFfi,
-	reader_core::{get_filtered_bookmarks, resolve_link},
+	reader_core::{self, get_filtered_bookmarks, resolve_link},
 	types::{self as ffi},
 };
 
@@ -132,6 +132,21 @@ impl DocumentSession {
 }
 
 impl DocumentSession {
+	#[must_use]
+	pub fn has_anchors(&self) -> bool {
+		reader_core::has_anchors(&self.handle)
+	}
+
+	#[must_use]
+	pub fn nearest_anchor(&self, position: DocPos) -> Option<String> {
+		reader_core::nearest_anchor(&self.handle, position)
+	}
+
+	#[must_use]
+	pub fn find_anchor(&self, name: &str, current: DocPos) -> Option<DocPos> {
+		reader_core::find_anchor(&self.handle, name, current)
+	}
+
 	/// Each with the text it marks, since the export has to be readable without the book.
 	#[must_use]
 	pub fn annotation_entries(

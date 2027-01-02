@@ -419,6 +419,13 @@ mod tests {
 	}
 
 	#[test]
+	fn go_to_anchor_is_a_go_command_on_ctrl_shift_a_or_cmd_option_a() {
+		assert_eq!(ActionId::GoToAnchor.category(), ShortcutCategory::Go);
+		assert_eq!(ActionId::GoToAnchor.default_chord_on(false), Some(KeyChord::new("A").ctrl().shift()));
+		assert_eq!(ActionId::GoToAnchor.default_chord_on(true), Some(KeyChord::new("A").ctrl().alt()));
+	}
+
+	#[test]
 	fn view_category_holds_display_commands() {
 		assert_eq!(
 			ShortcutCategory::View.actions(),

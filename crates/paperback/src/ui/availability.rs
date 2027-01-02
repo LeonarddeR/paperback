@@ -176,6 +176,7 @@ mod tests {
 			| A::GoToLine
 			| A::GoToPercent
 			| A::GoToPage
+			| A::GoToAnchor
 			| A::GoBack
 			| A::GoForward
 			| A::AnnouncePercent

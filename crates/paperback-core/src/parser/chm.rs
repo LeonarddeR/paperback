@@ -105,7 +105,7 @@ impl Parser for ChmParser {
 			buffer.add_marker(
 				Marker::new(MarkerType::SectionBreak, section_start)
 					.with_text(format!("Section {}", idx + 1))
-					.with_reference((*file_path).clone()),
+					.with_reference(normalized_path),
 			);
 			add_converter_markers_excluding_links(&mut buffer, section, section_start, &|source| {
 				url_decode(resolve_chm_href(file_path, source).split('#').next().unwrap_or_default())

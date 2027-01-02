@@ -88,6 +88,13 @@ impl DocumentHandle {
 			.rposition(|marker| marker.mtype == marker_type)
 	}
 
+	/// The path of the file `position` is in, for a document made of several.
+	#[must_use]
+	pub fn section_path(&self, position: DocPos) -> Option<&str> {
+		let index = self.current_marker_index(position, MarkerType::SectionBreak)?;
+		Some(self.doc.buffer.markers[index].reference.as_str()).filter(|path| !path.is_empty())
+	}
+
 	/// A caret exactly at a container's end is past it.
 	#[must_use]
 	pub fn enclosing_container(&self, position: DocPos) -> Option<ContainerSpan> {

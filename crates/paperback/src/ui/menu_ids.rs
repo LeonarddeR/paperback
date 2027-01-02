@@ -41,7 +41,7 @@ pub const RECENT_DOCUMENT_MAX: i32 = BASE + 199;
 
 seq_ids!(BASE + 200 => FIND, FIND_NEXT, FIND_PREVIOUS, ANNOUNCE_PERCENT, SET_TEMPORARY_BOOKMARK, JUMP_TO_TEMPORARY_BOOKMARK);
 
-seq_ids!(BASE + 210 => GO_TO_LINE, GO_TO_PERCENT, GO_TO_PAGE);
+seq_ids!(BASE + 210 => GO_TO_LINE, GO_TO_PERCENT, GO_TO_PAGE, GO_TO_ANCHOR);
 
 seq_ids!(BASE + 220 => GO_BACK, GO_FORWARD);
 
@@ -160,6 +160,7 @@ pub const fn action_to_menu_id(action: ActionId) -> i32 {
 		ActionId::GoToLine => GO_TO_LINE,
 		ActionId::GoToPercent => GO_TO_PERCENT,
 		ActionId::GoToPage => GO_TO_PAGE,
+		ActionId::GoToAnchor => GO_TO_ANCHOR,
 		ActionId::GoBack => GO_BACK,
 		ActionId::GoForward => GO_FORWARD,
 		ActionId::AnnouncePercent => ANNOUNCE_PERCENT,

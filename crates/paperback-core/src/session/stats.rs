@@ -299,13 +299,7 @@ impl DocumentSession {
 
 	#[must_use]
 	pub fn get_current_section_path(&self, position: DocPos) -> Option<String> {
-		let pos = position.min(self.handle.document().buffer.end());
-		let section_index = self.handle.current_marker_index(pos, MarkerType::SectionBreak)?;
-		let marker = self.handle.document().buffer.markers.get(section_index)?;
-		if marker.reference.is_empty() {
-			return None;
-		}
-		Some(marker.reference.clone())
+		self.handle.section_path(position).map(str::to_string)
 	}
 
 	fn find_paragraph_boundaries(
@@ -380,6 +374,12 @@ impl DocumentSession {
 			return String::new();
 		};
 		self.text_range(start, end)
+	}
+
+	/// The line from `position` on.
+	#[must_use]
+	pub fn line_text_from(&self, position: DocPos) -> String {
+		self.line_bounds_at(position).map_or_else(String::new, |(_, end)| self.text_range(position, end))
 	}
 
 	/// A heading as announced on reaching it: its first content line, with the line of a number set above it kept in front, as a book's chapter number often is, so a chapter reads "21 Whistleblowing" rather than "Whistleblowing". [`Self::first_content_line_after`] skips that number as a page header would be, which suits page navigation; a "Page N" label is still skipped here.
