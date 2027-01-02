@@ -34,21 +34,40 @@ import dev.paperback.android.ui.dialogs.hasTreeChildren
 import dev.paperback.android.ui.state.MainScreenViewModel
 import uniffi.paperback.HeadingTreeItemFfi
 
+private const val FIRST_NAV_LIST_TAB = 2
+
 /** A real destination rather than a dialog, so the lists get the whole window and the system back gesture leaves them. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -> Unit) {
 	val headings by viewModel.currentHeadings.collectAsStateWithLifecycle()
 	val links by viewModel.currentLinks.collectAsStateWithLifecycle()
+	val navLists by viewModel.currentNavLists.collectAsStateWithLifecycle()
 	var selectedTabIndex by remember { mutableIntStateOf(0) }
-	var expandedHeadingIndices by remember { mutableStateOf(emptySet<Int>()) }
+	// The expanded rows of each tab.
+	var expandedIndices by remember { mutableStateOf(emptyMap<Int, Set<Int>>()) }
+	val goTo = { offset: Long ->
+		viewModel.navigation.requestJumpToOffset(offset)
+		onDismiss()
+	}
 	// The lists can be large and are only needed while this screen is up.
 	DisposableEffect(Unit) {
 		onDispose { viewModel.clearElements() }
 	}
 
 	// TRANSLATORS: Tab labels in the Elements screen for browsing a document's headings vs. its links
-	val tabs = listOf(t("Headings"), t("Links"))
+	val titles = listOf(t("Headings"), t("Links")) +
+		// TRANSLATORS: Placeholder text shown in the elements list when a document element has no text content
+		navLists.map { it.name.ifBlank { t("Untitled") } }
+	val tabs: @Composable () -> Unit = {
+		titles.forEachIndexed { index, title ->
+			Tab(
+				selected = selectedTabIndex == index,
+				onClick = { selectedTabIndex = index },
+				text = { Text(title) }
+			)
+		}
+	}
 
 	Surface(
 		modifier = Modifier.fillMaxSize().semantics { paneTitle = t("Elements") },
@@ -67,68 +86,31 @@ fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -
 					}
 				}
 			)
-			PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-				tabs.forEachIndexed { index, title ->
-					Tab(
-						selected = selectedTabIndex == index,
-						onClick = { selectedTabIndex = index },
-						text = { Text(title) }
-					)
-				}
+			if (navLists.isEmpty()) {
+				PrimaryTabRow(selectedTabIndex = selectedTabIndex, tabs = tabs)
+			} else {
+				PrimaryScrollableTabRow(selectedTabIndex = selectedTabIndex, tabs = tabs)
 			}
 
 			if (selectedTabIndex == 0) {
-				val items = headings?.items.orEmpty()
-				val levels = remember(items) { items.map { calculateDepth(items, it.parentIndex) } }
-				val levelAt = remember(levels) { { index: Int -> levels[index] } }
-				val visibleHeadingIndices = remember(items, expandedHeadingIndices) {
-					flattenVisibleTreeIndices(items.size, levelAt, expandedHeadingIndices)
-				}
-
-				// Otherwise the navigation bar half covers the last row; the top bar pads itself.
-				LazyColumn(
-					modifier = Modifier.fillMaxSize(),
-					contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
-				) {
-					items(visibleHeadingIndices.size) { i ->
-						val originalIndex = visibleHeadingIndices[i]
-						val item = items[originalIndex]
-						val level = levelAt(originalIndex)
-						val hasChildren = hasTreeChildren(items.size, levelAt, originalIndex)
-						val isExpanded = expandedHeadingIndices.contains(originalIndex)
-						val paddingLeft = (16 + (level * 16)).dp
-						// TRANSLATORS: Fallback label for a heading in the Elements screen when the document gave it no text
-						val headingLabel = item.text.ifBlank { t("Untitled") }
-						val toggleExpanded = {
-							expandedHeadingIndices = if (isExpanded) {
-								expandedHeadingIndices - originalIndex
-							} else {
-								expandedHeadingIndices + originalIndex
-							}
-						}
-
-						Row(
-							modifier = Modifier
-								.fillMaxWidth()
-								// TRANSLATORS: TalkBack action label for a heading in the elements list, read as "double tap to go to heading"
-								.clickable(onClickLabel = t("go to heading")) {
-									viewModel.navigation.requestJumpToOffset(item.offset)
-									onDismiss()
-								}.semantics(mergeDescendants = true) {
-									// Indentation shows the level on screen, so the number is spoken rather than drawn.
-									// TRANSLATORS: TalkBack description of a heading in the elements list: its text, then how deep it sits
-									contentDescription = t("{}, Level {}", headingLabel, (level + 1).toString())
-									applyTreeExpandSemantics(hasChildren, isExpanded, toggleExpanded)
-								}.padding(start = paddingLeft, top = 8.dp, bottom = 8.dp, end = 16.dp),
-							verticalAlignment = Alignment.CenterVertically
-						) {
-							TreeExpandChevron(hasChildren, isExpanded, toggleExpanded)
-							TreeRowTitle(
-								text = headingLabel,
-								modifier = Modifier.weight(1f).padding(start = 8.dp)
-							)
-						}
-					}
+				ElementsTree(
+					items = headings?.items.orEmpty(),
+					expandedIndices = expandedIndices[0].orEmpty(),
+					onExpandedChange = { expandedIndices = expandedIndices + (0 to it) },
+					// TRANSLATORS: TalkBack action label for a heading in the elements list, read as "double tap to go to heading"
+					clickLabel = t("go to heading"),
+					onSelect = { goTo(it.offset) }
+				)
+			} else if (selectedTabIndex >= FIRST_NAV_LIST_TAB) {
+				key(selectedTabIndex) {
+					ElementsTree(
+						items = navLists.getOrNull(selectedTabIndex - FIRST_NAV_LIST_TAB)?.tree?.items.orEmpty(),
+						expandedIndices = expandedIndices[selectedTabIndex].orEmpty(),
+						onExpandedChange = { expandedIndices = expandedIndices + (selectedTabIndex to it) },
+						// TRANSLATORS: TalkBack action label for a link in the elements list, read as "double tap to go to link"
+						clickLabel = t("go to link"),
+						onSelect = { goTo(it.offset) }
+					)
 				}
 			} else {
 				// Otherwise the navigation bar half covers the last row; the top bar pads itself.
@@ -142,10 +124,8 @@ fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -
 								modifier = Modifier
 									.fillMaxWidth()
 									// TRANSLATORS: TalkBack action label for a link in the elements list, read as "double tap to go to link"
-									.clickable(onClickLabel = t("go to link")) {
-										viewModel.navigation.requestJumpToOffset(item.offset)
-										onDismiss()
-									}.padding(16.dp)
+									.clickable(onClickLabel = t("go to link")) { goTo(item.offset) }
+									.padding(16.dp)
 							) {
 								// TRANSLATORS: Fallback label for a link in the Elements screen when it has no visible text
 								Text(text = item.text.ifBlank { t("Untitled Link") })
@@ -153,6 +133,60 @@ fun ElementsScreen(viewModel: MainScreenViewModel = viewModel(), onDismiss: () -
 						}
 					}
 				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun ElementsTree(
+	items: List<HeadingTreeItemFfi>,
+	expandedIndices: Set<Int>,
+	onExpandedChange: (Set<Int>) -> Unit,
+	clickLabel: String,
+	onSelect: (HeadingTreeItemFfi) -> Unit
+) {
+	val levels = remember(items) { items.map { calculateDepth(items, it.parentIndex) } }
+	val levelAt = remember(levels) { { index: Int -> levels[index] } }
+	val visibleHeadingIndices = remember(items, expandedIndices) {
+		flattenVisibleTreeIndices(items.size, levelAt, expandedIndices)
+	}
+
+	// Otherwise the navigation bar half covers the last row; the top bar pads itself.
+	LazyColumn(
+		modifier = Modifier.fillMaxSize(),
+		contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
+	) {
+		items(visibleHeadingIndices.size) { i ->
+			val originalIndex = visibleHeadingIndices[i]
+			val item = items[originalIndex]
+			val level = levelAt(originalIndex)
+			val hasChildren = hasTreeChildren(items.size, levelAt, originalIndex)
+			val isExpanded = expandedIndices.contains(originalIndex)
+			val paddingLeft = (16 + (level * 16)).dp
+			// TRANSLATORS: Fallback label for a heading in the Elements screen when the document gave it no text
+			val headingLabel = item.text.ifBlank { t("Untitled") }
+			val toggleExpanded = {
+				onExpandedChange(if (isExpanded) expandedIndices - originalIndex else expandedIndices + originalIndex)
+			}
+
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.clickable(onClickLabel = clickLabel) { onSelect(item) }
+					.semantics(mergeDescendants = true) {
+						// Indentation shows the level on screen, so the number is spoken rather than drawn.
+						// TRANSLATORS: TalkBack description of a heading in the elements list: its text, then how deep it sits
+						contentDescription = t("{}, Level {}", headingLabel, (level + 1).toString())
+						applyTreeExpandSemantics(hasChildren, isExpanded, toggleExpanded)
+					}.padding(start = paddingLeft, top = 8.dp, bottom = 8.dp, end = 16.dp),
+				verticalAlignment = Alignment.CenterVertically
+			) {
+				TreeExpandChevron(hasChildren, isExpanded, toggleExpanded)
+				TreeRowTitle(
+					text = headingLabel,
+					modifier = Modifier.weight(1f).padding(start = 8.dp)
+				)
 			}
 		}
 	}

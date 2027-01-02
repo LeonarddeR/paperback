@@ -39,6 +39,7 @@ import uniffi.paperback.ExportFormat
 import uniffi.paperback.HeadingTreeFfi
 import uniffi.paperback.LinkListFfi
 import uniffi.paperback.MathForm
+import uniffi.paperback.NavListFfi
 import uniffi.paperback.PageLayout
 import uniffi.paperback.TextEncodingFfi
 import java.io.File
@@ -159,6 +160,9 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 
 	private val _currentLinks = MutableStateFlow<LinkListFfi?>(null)
 	val currentLinks: StateFlow<LinkListFfi?> = _currentLinks.asStateFlow()
+
+	private val _currentNavLists = MutableStateFlow<List<NavListFfi>>(emptyList())
+	val currentNavLists: StateFlow<List<NavListFfi>> = _currentNavLists.asStateFlow()
 
 	private val _passwordPromptUri = MutableStateFlow<Uri?>(null)
 	val passwordPromptUri = _passwordPromptUri.asStateFlow()
@@ -828,9 +832,11 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 			val pos = reading.ttsPosition.value
 			val headings = tab.session.getHeadingTreeFfi(pos)
 			val links = tab.session.getLinkListFfi(pos)
+			val navLists = tab.session.getNavListsFfi(pos)
 			withContext(Dispatchers.Main) {
 				_currentHeadings.value = headings
 				_currentLinks.value = links
+				_currentNavLists.value = navLists
 				// Only once the lists are in hand, so the screen never appears empty and then fills in.
 				navigation.elementsRequest.request()
 			}
@@ -840,6 +846,7 @@ class MainScreenViewModel(application: Application) : AndroidViewModel(applicati
 	fun clearElements() {
 		_currentHeadings.value = null
 		_currentLinks.value = null
+		_currentNavLists.value = emptyList()
 	}
 
 	fun announceForAccessibility(message: String) {
