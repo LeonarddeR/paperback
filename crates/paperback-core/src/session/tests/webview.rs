@@ -149,7 +149,7 @@ fn view_source_for_markdown_maps_caret_to_current_block() {
 	let md = "# Title\n\nFirst paragraph.\n\nSecond paragraph.\n";
 	let src = dir.join("notes.md");
 	fs::write(&src, md.as_bytes()).unwrap();
-	// A real session populates id_positions with pb-block-N anchors.
+	// A real session populates id_positions with the ids of the blocks.
 	let session =
 		DocumentSession::new(&src.to_string_lossy(), "", "", ParseSettings::default()).expect("open markdown");
 	let rendered = session.content();
@@ -159,6 +159,17 @@ fn view_source_for_markdown_maps_caret_to_current_block() {
 	assert_eq!(fs::read_to_string(&view.path).unwrap(), md);
 	let tail: String = md.chars().skip(view.caret.get()).collect();
 	assert!(tail.starts_with("Second paragraph."), "caret should be at the current block: {tail}");
+}
+
+#[test]
+fn view_source_for_markdown_passes_over_the_anchors_of_the_document() {
+	let dir = TempDir::new("webview");
+	let md = "First paragraph.\n\nSecond <a id=\"note\"></a>paragraph.\n";
+	let path = dir.write_str("notes.md", md);
+	let session = DocumentSession::new(&path, "", "", ParseSettings::default()).expect("open markdown");
+	let after_anchor = session.content().rfind("paragraph.").expect("second block rendered");
+	let view = session.view_source(after_anchor.into(), &dir.to_string_lossy()).expect("markdown source");
+	assert_eq!(view.caret, md.find("Second").unwrap());
 }
 
 #[test]

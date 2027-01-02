@@ -11,7 +11,7 @@ use roxmltree::Document as XmlDocument;
 use zip::ZipArchive;
 
 use crate::{
-	document::{Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem},
+	document::{Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem, generated_id},
 	ocr::image_only_placeholder,
 	parser::{Parser, util::path::extract_title_from_path},
 	t,
@@ -146,7 +146,7 @@ pub(super) fn comic_document(pages: &[String], info: &ComicInfo, file_path: &str
 
 #[must_use]
 pub fn page_anchor(page: usize) -> String {
-	format!("page-{page}")
+	generated_id(format_args!("page-{page}"))
 }
 
 /// Comic archives get renamed between `.cbz` and `.cbr` by people sorting their shelves, so the magic bytes decide.
@@ -244,7 +244,7 @@ mod tests {
 	use zip::{ZipWriter, write::SimpleFileOptions};
 
 	use super::*;
-	use crate::util::test_support::TempDir;
+	use crate::{document::is_generated_id, util::test_support::TempDir};
 
 	fn build_plain(pages: &[String]) -> DocumentBuffer {
 		build(pages, &ComicInfo::default()).0
@@ -376,6 +376,7 @@ mod tests {
 		let first = document.id_positions[&page_anchor(1)];
 		let second = document.id_positions[&page_anchor(2)];
 		assert!(second > first);
+		assert!(document.id_positions.keys().all(|id| is_generated_id(id)));
 	}
 
 	#[test]

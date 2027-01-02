@@ -42,7 +42,9 @@ use chunk::split_html_chunks;
 use decompress::decode_content;
 use header::{parse_exth, parse_header};
 use html::rewrite_font_size_headings;
-use links::{TextPositions, build_fragment_offsets, resolve_ncx_offsets, rewrite_internal_links};
+use links::{
+	TextPositions, build_fragment_offsets, filepos_id, filepos_of_link, resolve_ncx_offsets, rewrite_internal_links,
+};
 use toc::parse_ncx;
 
 /// The start of a KFX book locked with DRM.
@@ -112,11 +114,7 @@ impl Parser for MobiParser {
 			let mut stack = vec![items];
 			while let Some(current_items) = stack.pop() {
 				for item in current_items {
-					if let Some(pos_str) = item.reference.strip_prefix("#fp")
-						&& let Ok(pos) = pos_str.parse::<usize>()
-					{
-						targets.insert(pos);
-					}
+					targets.extend(filepos_of_link(&item.reference));
 					if !item.children.is_empty() {
 						stack.push(&item.children);
 					}
@@ -183,7 +181,7 @@ impl Parser for MobiParser {
 			add_converter_markers(&mut buffer, &html_converter, offset);
 		}
 		for (index, start) in section_starts.iter().enumerate() {
-			let Some(&position) = id_positions.get(&format!("fp{start:010}")) else { continue };
+			let Some(&position) = id_positions.get(&filepos_id(*start)) else { continue };
 			buffer.add_marker(
 				Marker::new(MarkerType::SectionBreak, position).with_text(format!("Section {}", index + 1)),
 			);

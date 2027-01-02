@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::Path, sync::OnceLock};
+use std::{collections::HashMap, fmt::Display, path::Path, sync::OnceLock};
 
 pub use paperback_formats::ParserFlags;
 use serde::{Deserialize, Serialize};
@@ -29,6 +29,19 @@ pub(crate) use rendition::hash;
 pub use rendition::{Rendition, RenditionPlace, Renditions, Stretch, rendition_beside};
 pub use stats::DocumentStats;
 pub use toc::{NavList, TocItem};
+
+/// What the ids that Paperback makes up start with, to tell them from the document's own.
+const GENERATED_ID: &str = "paperback-id-";
+
+#[must_use]
+pub fn generated_id(name: impl Display) -> String {
+	format!("{GENERATED_ID}{name}")
+}
+
+#[must_use]
+pub fn is_generated_id(id: &str) -> bool {
+	id.starts_with(GENERATED_ID)
+}
 
 #[derive(Debug, Clone)]
 pub struct Document {

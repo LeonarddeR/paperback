@@ -1,6 +1,6 @@
 use roxmltree::{Document as XmlDocument, Node};
 
-use crate::document::DocPos;
+use crate::document::{DocPos, generated_id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum NoteKind {
@@ -70,7 +70,7 @@ impl Annotations {
 	}
 
 	pub(super) fn comment_key(&self, id: &str) -> String {
-		format!("comment-{}-{id}", self.document_start)
+		generated_id(format_args!("comment-{}-{id}", self.document_start))
 	}
 
 	/// A comment on a point has only its reference, which starts it, so only the first call for an id counts.
@@ -98,8 +98,8 @@ impl Annotations {
 			NoteKind::Footnote => "footnote",
 			NoteKind::Endnote => "endnote",
 		};
-		let citation =
-			Citation { kind, id: id.to_string(), label, key: format!("{prefix}-{}-{id}", self.document_start) };
+		let key = generated_id(format_args!("{prefix}-{}-{id}", self.document_start));
+		let citation = Citation { kind, id: id.to_string(), label, key };
 		self.cited.push(citation.clone());
 		citation
 	}

@@ -2,7 +2,7 @@
 
 use super::text::sanitize_pdf_text;
 use crate::{
-	parser::layout::PendingLink,
+	parser::layout::{PendingLink, page_id},
 	pdf_engine::{LinkTarget, Page, TextPage},
 	util::text::{collapse_whitespace, trim_string},
 };
@@ -30,7 +30,7 @@ pub(super) fn collect_annotation_links(page: &Page, text_page: &TextPage) -> Vec
 		}
 		let reference = match link.target {
 			LinkTarget::Url(url) => url,
-			LinkTarget::Page(page_index) => format!("#page_{page_index}"),
+			LinkTarget::Page(page_index) => format!("#{}", page_id(page_index)),
 		};
 		pending.push(PendingLink { text: trimmed_link, reference });
 	}

@@ -4,7 +4,9 @@ use zip::ZipArchive;
 
 use super::{XpsParser, read_document};
 use crate::{
-	document::{DocLen, DocPos, Document, Marker, MarkerType, PageLayout, ParserContext, is_heading_marker},
+	document::{
+		DocLen, DocPos, Document, Marker, MarkerType, PageLayout, ParserContext, generated_id, is_heading_marker,
+	},
 	parser::{
 		Parser, ParserRegistry,
 		xps::package::{Package, zip_bytes},
@@ -70,8 +72,8 @@ fn each_page_gets_a_marker_and_an_id() {
 	let doc = read(document, &[("1.fpage", "<FixedPage/>"), ("2.fpage", "<FixedPage/>")]).expect("read");
 	let pages: Vec<_> = doc.buffer.markers.iter().filter(|marker| marker.mtype == MarkerType::PageBreak).collect();
 	assert_eq!(pages.iter().map(|marker| marker.text.as_str()).collect::<Vec<_>>(), ["Page 1", "Page 2"]);
-	assert_eq!(doc.id_positions["page_0"], pages[0].position);
-	assert_eq!(doc.id_positions["page_1"], pages[1].position);
+	assert_eq!(doc.id_positions[&generated_id("page_0")], pages[0].position);
+	assert_eq!(doc.id_positions[&generated_id("page_1")], pages[1].position);
 }
 
 #[test]
@@ -418,7 +420,7 @@ fn the_outline_becomes_the_table_of_contents() {
 #[test]
 fn an_outline_entry_whose_text_is_not_on_its_page_leads_to_the_page() {
 	let doc = outlined(r#"<OutlineEntry OutlineLevel="1" Description="Renamed" OutlineTarget="Doc.fdoc#two"/>"#);
-	assert_eq!(doc.toc_items[0].offset, doc.id_positions["page_1"]);
+	assert_eq!(doc.toc_items[0].offset, doc.id_positions[&generated_id("page_1")]);
 }
 
 #[test]
@@ -683,7 +685,8 @@ fn with_internal_link(uri: &str) -> Document {
 #[test]
 fn a_link_to_a_name_in_the_file_leads_to_its_page() {
 	for uri in ["#three", "Doc.fdoc#three", "../Doc.fdoc#three"] {
-		assert_eq!(markers(&with_internal_link(uri), MarkerType::Link)[0].reference, "#page_1");
+		let page = format!("#{}", generated_id("page_1"));
+		assert_eq!(markers(&with_internal_link(uri), MarkerType::Link)[0].reference, page);
 	}
 }
 

@@ -5,7 +5,7 @@ use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::{super::numbering::Numbering, Annotations, PageSource, Walk, number_pages, traverse};
 use crate::{
-	document::{DocLen, DocPos, DocumentBuffer, MarkerType},
+	document::{DocLen, DocPos, DocumentBuffer, MarkerType, is_generated_id},
 	parser::util::ooxml::Relationships,
 };
 
@@ -345,6 +345,7 @@ fn footnotes_and_endnotes_are_cited_in_the_text_and_written_after_it() {
 	assert_eq!(first, DocLen::of("Water boils").as_pos());
 	let target = id_positions[reference.trim_start_matches('#')];
 	assert_eq!(target, buffer.content.find("1. At").unwrap());
+	assert!(id_positions.keys().all(|id| is_generated_id(id)), "{id_positions:?}");
 	assert!(buffer.markers.iter().any(|marker| marker.mtype == MarkerType::Heading1 && marker.text == "Notes"));
 }
 
@@ -363,6 +364,7 @@ fn comments_follow_the_text_with_their_authors_and_link_back() {
 	);
 	let link = buffer.markers.iter().find(|m| m.mtype == MarkerType::Link).expect("comment link");
 	assert_eq!(id_positions[link.reference.trim_start_matches('#')], DocLen::of("Sales ").as_pos());
+	assert!(id_positions.keys().all(|id| is_generated_id(id)), "{id_positions:?}");
 }
 
 /// #1123: tracked insertions were dropped along with deletions, so the text matched neither version: "Kept text  and  end".

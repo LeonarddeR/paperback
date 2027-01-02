@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use super::index::{IndexEntry, read_index};
+use super::{
+	index::{IndexEntry, read_index},
+	links::filepos_id,
+};
 use crate::document::{DocPos, TocItem};
 
 /// Tag giving an entry's position when it has no fragment of its own.
@@ -62,7 +65,7 @@ pub(super) fn parse_ncx(
 			Some(0) | None => 1,
 			Some(level) => u32::try_from(level).unwrap_or(1),
 		};
-		entries.push((title, level, format!("#fp{filepos:010}")));
+		entries.push((title, level, format!("#{}", filepos_id(filepos))));
 	}
 	let mut toc: Vec<TocItem> = Vec::new();
 	let mut stack: Vec<usize> = Vec::new();

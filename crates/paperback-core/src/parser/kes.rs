@@ -12,7 +12,9 @@ use anyhow::{Context, Result};
 use cfb::CompoundFile;
 
 use crate::{
-	document::{DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, ReplaceOutcome, TocItem},
+	document::{
+		DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, ReplaceOutcome, TocItem, generated_id,
+	},
 	parser::{
 		Parser, add_toc_heading_markers, align_toc_to_title_lines, rtf::rtf_to_buffer,
 		util::path::extract_title_from_path,
@@ -550,16 +552,15 @@ impl Parser for KesParser {
 		notes.sort_by_key(|(position, _)| *position);
 		let mut id_positions = HashMap::new();
 		let (links, destinations) = links(&values);
+		let id_of = |name: &str| generated_id(format_args!("link-{name}"));
 		for (name, (page, offset)) in destinations {
 			if let Some(page) = page_text(page) {
-				id_positions.insert(format!("link-{name}"), page.position(page.offset(offset)));
+				id_positions.insert(id_of(&name), page.position(page.offset(offset)));
 			}
 		}
 		for link in links {
 			let reference = match link.target {
-				LinkTarget::Inside(name) if id_positions.contains_key(&format!("link-{name}")) => {
-					format!("#link-{name}")
-				}
+				LinkTarget::Inside(name) if id_positions.contains_key(&id_of(&name)) => format!("#{}", id_of(&name)),
 				LinkTarget::Inside(name) => {
 					tracing::debug!(name, "kes link goes to a destination the book no longer has");
 					continue;

@@ -12,9 +12,17 @@ use super::{
 	pictures::record_bytes,
 	varint::{base32_decode, decode_vwi},
 };
-use crate::document::{DocPos, TocItem};
+use crate::document::{DocPos, TocItem, generated_id};
 
-/// For NCX entries whose `#fp...` reference had no matching fragment id while the NCX was parsed.
+pub(super) fn filepos_id(filepos: usize) -> String {
+	generated_id(format_args!("fp{filepos:010}"))
+}
+
+pub(super) fn filepos_of_link(reference: &str) -> Option<usize> {
+	reference.strip_prefix('#')?.strip_prefix(&generated_id("fp"))?.parse().ok()
+}
+
+/// For NCX entries whose [`filepos_id`] had no matching fragment id while the NCX was parsed.
 pub(super) fn resolve_ncx_offsets(items: &mut [TocItem], id_positions: &HashMap<String, DocPos>) {
 	let mut stack: Vec<&mut [TocItem]> = vec![items];
 	while let Some(current) = stack.pop() {
@@ -190,10 +198,10 @@ pub(super) fn rewrite_internal_links(
 		}
 		result.push_str(&html[pos..actual_pos]);
 		if kind == 0 {
-			let _ = write!(result, "<a id=\"fp{filepos:010}\"></a>");
+			let _ = write!(result, "<a id=\"{}\"></a>", filepos_id(filepos));
 			pos = actual_pos;
 		} else {
-			let _ = write!(result, "<a href=\"#fp{filepos:010}\">");
+			let _ = write!(result, "<a href=\"#{}\">", filepos_id(filepos));
 			pos = end;
 		}
 	}
@@ -248,6 +256,8 @@ mod tests {
 		let html = encoding_rs::WINDOWS_1252.decode(&raw).0.into_owned();
 		let rewritten =
 			rewrite_internal_links(&html, &TextPositions::new(&html, raw.len()), &HashMap::new(), &BTreeSet::new());
-		assert!(rewritten.ends_with("</p><a id=\"fp0000000045\"></a><p>Two</p>"), "{rewritten}");
+		let target = generated_id("fp0000000045");
+		assert!(rewritten.starts_with(&format!("<a href=\"#{target}\">go</a>")), "{rewritten}");
+		assert!(rewritten.ends_with(&format!("</p><a id=\"{target}\"></a><p>Two</p>")), "{rewritten}");
 	}
 }

@@ -207,9 +207,11 @@ impl DocumentSession {
 	}
 
 	fn markdown_caret(&self, content: &str, pos: DocPos) -> DocPos {
-		nearest_fragment_before(&self.handle, pos)
-			.and_then(|id| id.strip_prefix("pb-block-").and_then(|n| n.parse::<usize>().ok()))
-			.and_then(|index| {
+		let prefix = parser::markdown::block_id("");
+		let ids = self.handle.document().id_positions.iter().filter(|&(_, &offset)| offset <= pos);
+		ids.filter_map(|(id, &offset)| Some((offset, id.strip_prefix(&prefix)?.parse::<usize>().ok()?)))
+			.max()
+			.and_then(|(_, index)| {
 				parser::markdown::block_source_offset(content, index, self.parse_settings.markdown_dollar_math)
 			})
 			.and_then(|byte| Some(DocLen::of(content.get(..byte)?).as_pos()))

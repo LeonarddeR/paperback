@@ -3,7 +3,10 @@ use std::{fs, io::Write as _, path::Path};
 use flate2::{Compression, write::GzEncoder};
 
 use super::*;
-use crate::{document::MarkerType, util::test_support::TempDir};
+use crate::{
+	document::{MarkerType, is_generated_id},
+	util::test_support::TempDir,
+};
 
 const PREAMBLE: &str = "This is test.info, produced by makeinfo version 7.1 from test.texi.\n\nINFO-DIR-SECTION Test\nSTART-INFO-DIR-ENTRY\n* Test: (test).   A test manual.\nEND-INFO-DIR-ENTRY\n\n";
 
@@ -120,6 +123,7 @@ fn an_index_entry_links_to_its_line() {
 	let document = parse(&manual());
 	assert!(document.buffer.content.contains("details: Using it\n"), "{}", document.buffer.content);
 	let reference = link_target(&document, "details").expect("the index entry is a link");
+	assert!(is_generated_id(reference.trim_start_matches('#')), "{reference}");
 	assert_eq!(resolves_to(&document, reference), "Line one.");
 }
 

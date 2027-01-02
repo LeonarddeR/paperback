@@ -7,6 +7,7 @@ use libhlp::{Block, Format, HlpError, HlpFile, Link, Paragraph, Run, Table, Topi
 use crate::{
 	document::{
 		DocLen, DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem, format_marker_types,
+		generated_id,
 	},
 	parser::{Parser, ipf, text::text_document, util::path::extract_title_from_path, word::looks_like_text_content},
 	t,
@@ -224,7 +225,7 @@ impl<'a> Builder<'a> {
 }
 
 fn number_key(number: u32) -> String {
-	format!("{NUMBER_KEY}{number}")
+	generated_id(format_args!("{NUMBER_KEY}{number}"))
 }
 
 fn starts_with_title(topic: &Topic) -> bool {
@@ -245,7 +246,7 @@ mod tests {
 	use libhlp::{Cell, Row, Target};
 
 	use super::*;
-	use crate::util::test_support::TempDir;
+	use crate::{document::generated_id, util::test_support::TempDir};
 
 	#[test]
 	fn a_plain_text_help_file_opens_as_text() {
@@ -392,9 +393,9 @@ mod tests {
 		let links = markers(&built, MarkerType::Link);
 		assert_eq!(links.len(), 1);
 		assert_eq!(links[0].text, "go");
-		assert_eq!(links[0].reference, "topicnum17");
+		assert_eq!(links[0].reference, generated_id("topicnum17"));
 		// The first topic writes its title as well as its body, so the second starts nine characters in.
-		assert_eq!(built.id_positions.get("topicnum17"), Some(&9.into()));
+		assert_eq!(built.id_positions.get(&generated_id("topicnum17")), Some(&9.into()));
 	}
 
 	// Every WinHelp 3.0 topic reports offset zero, so keying only by offset would collapse the contents onto the first topic.
@@ -405,10 +406,10 @@ mod tests {
 			topic(17, 0, "Second", vec![paragraph(vec![text_run("Second")])]),
 		];
 		let built = build(&topics);
-		assert_eq!(built.id_positions.get("topicnum16"), Some(&0.into()));
-		assert_eq!(built.id_positions.get("topicnum17"), Some(&6.into()));
+		assert_eq!(built.id_positions.get(&generated_id("topicnum16")), Some(&0.into()));
+		assert_eq!(built.id_positions.get(&generated_id("topicnum17")), Some(&6.into()));
 		let offsets: Vec<&str> = built.toc_items.iter().map(|i| i.reference.as_str()).collect();
-		assert_eq!(offsets, ["topicnum16", "topicnum17"]);
+		assert_eq!(offsets, [generated_id("topicnum16"), generated_id("topicnum17")]);
 	}
 
 	// Still worth announcing, but activating it must not land somewhere arbitrary.
@@ -474,7 +475,7 @@ mod tests {
 		let built = build(&topics);
 		let names: Vec<&str> = built.toc_items.iter().map(|i| i.name.as_str()).collect();
 		assert_eq!(names, ["First", "Third"]);
-		assert_eq!(built.toc_items[1].reference, "topicnum18");
+		assert_eq!(built.toc_items[1].reference, generated_id("topicnum18"));
 	}
 
 	#[test]

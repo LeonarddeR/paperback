@@ -4,7 +4,9 @@ use anyhow::{Context, Result};
 use roxmltree::{Document as XmlDocument, Node};
 
 use crate::{
-	document::{DocLen, DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, format_marker_types},
+	document::{
+		DocLen, DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, format_marker_types, generated_id,
+	},
 	parser::{
 		Parser,
 		convert::table_text::{build_html_table_from_grid, html_table_to_display, table_caption_from_html},
@@ -189,7 +191,7 @@ impl<'a, 'input> Walk<'_, 'a, 'input> {
 			return;
 		}
 		if tag_name == "note" {
-			let id = node.attribute("id").map_or_else(|| format!("note-{}", self.notes.len() + 1), str::to_string);
+			let id = self.note_id(node);
 			let citation = odf::note_citation(node);
 			let cited = format!("[{citation}]");
 			let offset = self.buffer.end();
@@ -240,12 +242,17 @@ impl<'a, 'input> Walk<'_, 'a, 'input> {
 		}
 	}
 
+	fn note_id(&self, note: Node) -> String {
+		let made_up = || generated_id(format_args!("note-{}", self.notes.len() + 1));
+		note.attribute("id").map_or_else(made_up, str::to_string)
+	}
+
 	/// A heading or table is read as plain text, so its citations show as text rather than links, but their note bodies must still be written.
 	fn keep_notes_inside(&mut self, node: Node<'a, 'input>) {
 		for note in
 			node.descendants().filter(|descendant| descendant.is_element() && descendant.tag_name().name() == "note")
 		{
-			let id = note.attribute("id").map_or_else(|| format!("note-{}", self.notes.len() + 1), str::to_string);
+			let id = self.note_id(note);
 			let body = note.children().find(|child| child.is_element() && child.tag_name().name() == "note-body");
 			self.notes.push((id, odf::note_citation(note), body));
 		}
@@ -264,7 +271,7 @@ impl<'a, 'input> Walk<'_, 'a, 'input> {
 		if text.is_empty() {
 			return;
 		}
-		let key = format!("comment-{}", self.comments.len() + 1);
+		let key = generated_id(format_args!("comment-{}", self.comments.len() + 1));
 		let start = self.buffer.end();
 		self.id_positions.insert(key.clone(), start);
 		let author = child_text("creator").join(" ");

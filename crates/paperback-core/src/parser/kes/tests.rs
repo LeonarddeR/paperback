@@ -1,7 +1,7 @@
 use std::io::Write as _;
 
 use super::*;
-use crate::document::is_heading_marker;
+use crate::document::{generated_id, is_heading_marker};
 
 fn value_stream(values: &[(&str, Value)]) -> Vec<u8> {
 	let mut data = VALUE_STREAM_MAGIC.to_vec();
@@ -609,10 +609,13 @@ fn a_link_covers_its_words_and_goes_to_its_destination() {
 		.collect();
 	assert_eq!(
 		links,
-		[(at("Phrase"), "Phrase corrections", "#link-1", 18), (at("Other"), "Other", "https://www.example.com", 5)],
+		[
+			(at("Phrase"), "Phrase corrections", format!("#{}", generated_id("link-1")).as_str(), 18),
+			(at("Other"), "Other", "https://www.example.com", 5)
+		],
 		"a link to a destination since deleted or to another book is left out, one to a site gets its scheme, and one whose words changed covers the word it starts on"
 	);
-	assert_eq!(document.id_positions.get("link-1"), Some(&at("new utility")));
+	assert_eq!(document.id_positions.get(&generated_id("link-1")), Some(&at("new utility")));
 }
 
 #[test]

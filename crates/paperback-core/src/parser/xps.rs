@@ -22,7 +22,7 @@ use crate::{
 	parser::{
 		Parser,
 		layout::{
-			Line, PendingLink, RunningText, build_toc_tree, page_paragraphs, place_links, read_by_columns,
+			Line, PendingLink, RunningText, build_toc_tree, page_id, page_paragraphs, place_links, read_by_columns,
 			resolve_headings, split_lines, survey_running_text,
 		},
 		util::{ooxml::parse_core_properties, path::extract_title_from_path},
@@ -208,7 +208,7 @@ fn outline_items(
 /// A web address can carry a `#` too, but only a reference within the file has no scheme before it.
 fn link_reference(uri: &str, target_pages: &HashMap<&str, usize>) -> Option<String> {
 	match uri.rsplit_once('#') {
-		Some((document, name)) if !document.contains(':') => Some(format!("#page_{}", target_pages.get(name)?)),
+		Some((document, name)) if !document.contains(':') => Some(format!("#{}", page_id(*target_pages.get(name)?))),
 		_ => Some(uri.to_string()),
 	}
 }
@@ -324,7 +324,7 @@ fn read_document<R: Read + Seek>(
 	let mut written: Vec<WrittenPage> = Vec::new();
 	for (index, (page, laid_out)) in read.into_iter().zip(laid_out).enumerate() {
 		let start = buffer.end();
-		id_positions.insert(format!("page_{index}"), start);
+		id_positions.insert(page_id(index), start);
 		buffer.add_marker(Marker::new(MarkerType::PageBreak, start).with_text(format!("Page {}", index + 1)));
 		let (paragraphs, drawn) = match page.content {
 			Content::Drawn(_) => (Vec::new(), write_paragraphs(&mut buffer, laid_out)),

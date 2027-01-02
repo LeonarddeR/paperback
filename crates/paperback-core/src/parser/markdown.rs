@@ -1,11 +1,11 @@
-use std::{collections::HashMap, fs};
+use std::{collections::HashMap, fmt::Display, fs};
 
 use anyhow::{Context, Result};
 use math_core::{LatexToMathML, MathCoreConfig, MathDisplay};
 use pulldown_cmark::{Event, Options, Parser as MarkdownParserImpl, Tag, TagEnd, html::push_html};
 
 use crate::{
-	document::{DocLen, DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext},
+	document::{DocLen, DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, generated_id},
 	parser::{
 		Parser, add_converter_markers,
 		convert::html_to_text::{HtmlSourceMode, HtmlToText},
@@ -62,7 +62,12 @@ fn front_matter_field(front_matter: &str, key: &str) -> Option<String> {
 	None
 }
 
-/// The empty `pb-block-N` anchors give every block a stable id, so a position in the converted text maps back to a `#fragment` in a web view.
+#[must_use]
+pub fn block_id(number: impl Display) -> String {
+	generated_id(format_args!("block-{number}"))
+}
+
+/// The empty anchors with a [`block_id`] give every block a stable id, so a position in the converted text maps back to a `#fragment` in a web view.
 #[must_use]
 pub fn markdown_to_html(markdown_text: &str, dollar_math: bool) -> String {
 	let parser = MarkdownParserImpl::new_ext(markdown_text, markdown_options(dollar_math)).into_offset_iter();
@@ -78,7 +83,7 @@ pub fn markdown_to_html(markdown_text: &str, dollar_math: bool) -> String {
 		match &event {
 			Event::Start(Tag::Paragraph | Tag::Heading { .. } | Tag::Item | Tag::BlockQuote(_) | Tag::CodeBlock(_)) => {
 				block_counter += 1;
-				events.push(Event::Html(format!("<span id=\"pb-block-{block_counter}\"></span>").into()));
+				events.push(Event::Html(format!("<span id=\"{}\"></span>", block_id(block_counter)).into()));
 			}
 			Event::Start(Tag::Image { .. }) => image_depth += 1,
 			Event::End(TagEnd::Image) => image_depth -= 1,
@@ -150,7 +155,7 @@ fn mark_task_states(buffer: &mut DocumentBuffer, id_positions: &mut HashMap<Stri
 	});
 }
 
-/// Must number blocks exactly as [`markdown_to_html`] does given the same `dollar_math`, to map a `pb-block-N` anchor back to the source.
+/// Must number blocks exactly as [`markdown_to_html`] does given the same `dollar_math`, to map a [`block_id`] back to the source.
 #[must_use]
 pub fn block_source_offset(markdown_text: &str, block_index: usize, dollar_math: bool) -> Option<usize> {
 	let parser = MarkdownParserImpl::new_ext(markdown_text, markdown_options(dollar_math)).into_offset_iter();
@@ -215,7 +220,11 @@ mod tests {
 	use scraper::{Html, Selector};
 
 	use super::*;
-	use crate::{document::ParseSettings, export::markdown::render, util::test_support::TempDir};
+	use crate::{
+		document::{ParseSettings, generated_id},
+		export::markdown::render,
+		util::test_support::TempDir,
+	};
 
 	fn parse_markdown(source: &str) -> Document {
 		let dir = TempDir::new("markdown-parser");
@@ -337,18 +346,19 @@ mod tests {
 		let source = "$x^2$\n\n$$\n\\begin{aligned}\nx &= 1\\\\\ny &= 2\n\\end{aligned}\n$$\n\nAfter.";
 		let doc = parse_markdown(source);
 		assert_eq!(block_source_offset(source, 3, true), source.find("After."));
-		assert_eq!(doc.id_positions["pb-block-3"], doc.buffer.content.find("After.").unwrap());
+		assert_eq!(doc.id_positions[&generated_id("block-3")], doc.buffer.content.find("After.").unwrap());
 		assert_eq!(block_source_offset(source, 4, true), None);
 	}
 
 	#[test]
 	fn markdown_to_html_injects_block_anchors() {
 		let html = markdown_to_html("# Title\n\nFirst paragraph.\n\nSecond paragraph.\n", true);
-		let anchor_2 = html.find(r#"<span id="pb-block-2"></span>"#).expect("second anchor present");
-		let anchor_3 = html.find(r#"<span id="pb-block-3"></span>"#).expect("third anchor present");
+		let anchor = |block: &str| html.find(&format!(r#"<span id="{}"></span>"#, generated_id(block)));
+		let anchor_2 = anchor("block-2").expect("second anchor present");
+		let anchor_3 = anchor("block-3").expect("third anchor present");
 		let first_para = html.find("<p>First paragraph.</p>").expect("first paragraph present");
 		let second_para = html.find("<p>Second paragraph.</p>").expect("second paragraph present");
-		assert!(html.contains(r#"<span id="pb-block-1"></span>"#), "got: {html}");
+		assert!(anchor("block-1").is_some(), "got: {html}");
 		assert!(anchor_2 < first_para && first_para < anchor_3 && anchor_3 < second_para, "got: {html}");
 	}
 
@@ -371,16 +381,16 @@ mod tests {
 		let text = converter.take_text();
 		let ids = converter.get_id_positions();
 		assert_eq!(
-			ids.get("pb-block-1"),
+			ids.get(&generated_id("block-1")),
 			Some(&DocPos::from_raw(text.find("Title").unwrap())),
 			"ids: {ids:?} text: {text:?}"
 		);
 		assert_eq!(
-			ids.get("pb-block-3"),
+			ids.get(&generated_id("block-3")),
 			Some(&DocPos::from_raw(text.find("Second").unwrap())),
 			"ids: {ids:?} text: {text:?}"
 		);
-		assert!(!text.contains("pb-block"), "anchors must not leak into text: {text:?}");
+		assert!(!text.contains("block-"), "anchors must not leak into text: {text:?}");
 	}
 
 	#[test]

@@ -10,6 +10,7 @@ use libinf::{Block, BlockKind, InfFile, Link, Run, Style, TocEntry};
 use crate::{
 	document::{
 		DocLen, DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem, format_marker_types,
+		generated_id,
 	},
 	parser::{
 		Parser, is_external_url,
@@ -75,7 +76,7 @@ fn failed(path: &str, error: &libinf::InfError) -> anyhow::Error {
 }
 
 fn panel_key(index: usize) -> String {
-	format!("{PANEL_KEY}{index}")
+	generated_id(format_args!("{PANEL_KEY}{index}"))
 }
 
 /// What a panel's table of contents entry says about it, apart from where its text is.
@@ -220,7 +221,7 @@ mod tests {
 	use rstest::rstest;
 
 	use super::*;
-	use crate::util::test_support::TempDir;
+	use crate::{document::generated_id, util::test_support::TempDir};
 
 	fn text(text: &str, link: Option<Link>) -> Run {
 		Run::Text { text: text.to_string(), style: Style::default(), link }
@@ -261,8 +262,8 @@ A footnote.
 		);
 		let toc = build_toc_tree(builder.toc);
 		assert_eq!(toc.len(), 1);
-		assert_eq!(toc[0].reference, "panel0");
-		assert_eq!(builder.id_positions["panel1"].get(), 24);
+		assert_eq!(toc[0].reference, generated_id("panel0"));
+		assert_eq!(builder.id_positions[&generated_id("panel1")].get(), 24);
 		assert!(
 			builder.buffer.markers.iter().any(|marker| marker.mtype == MarkerType::Heading2 && marker.text == "Pop-up")
 		);
@@ -283,7 +284,7 @@ A footnote.
 			.filter(|marker| marker.mtype == MarkerType::Link)
 			.map(|marker| marker.reference.as_str())
 			.collect();
-		assert_eq!(references, ["panel3", "http://www.os2world.com/", ""]);
+		assert_eq!(references, [generated_id("panel3").as_str(), "http://www.os2world.com/", ""]);
 	}
 
 	#[test]

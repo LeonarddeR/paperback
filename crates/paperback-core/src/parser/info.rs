@@ -13,7 +13,7 @@ use anyhow::{Context, Result};
 use flate2::read::GzDecoder;
 
 use crate::{
-	document::{DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem},
+	document::{DocPos, Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem, generated_id},
 	parser::{
 		Parser,
 		util::{
@@ -542,7 +542,7 @@ impl<'a> Builder<'a> {
 }
 
 fn line_key(name: &str, line: usize) -> String {
-	format!("{name}{LINE_KEY_SEPARATOR}{line}")
+	generated_id(format_args!("{name}{LINE_KEY_SEPARATOR}{line}"))
 }
 
 fn is_menu_start(line: &str) -> bool {

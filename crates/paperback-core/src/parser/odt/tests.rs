@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use roxmltree::Document as XmlDocument;
 
 use super::{build_odt_format_style_map, traverse};
-use crate::document::{DocLen, DocPos, DocumentBuffer, MarkerType};
+use crate::document::{DocLen, DocPos, DocumentBuffer, MarkerType, generated_id};
 
 /// The second cell holds a non-BMP character to catch cell text being mis-sliced with char offsets as byte indices.
 #[test]
@@ -193,6 +193,14 @@ fn a_footnote_is_cited_in_its_sentence_and_written_after_the_text() {
 	assert!(buffer.markers.iter().any(|m| m.mtype == MarkerType::Heading1 && m.text == "Notes"));
 }
 
+#[test]
+fn a_footnote_without_an_id_is_given_one() {
+	let (buffer, ids) = walk_text(
+		"<text:p>Water boils<text:note><text:note-citation>1</text:note-citation><text:note-body><text:p>At sea level.</text:p></text:note-body></text:note>.</text:p>",
+	);
+	assert_eq!(ids[&generated_id("note-1")], buffer.content.find("1. At sea").unwrap());
+}
+
 /// A comment read where it sits breaks the sentence, and dropped it loses what the reviewer said.
 #[test]
 fn a_comment_goes_after_the_text_and_links_back_to_its_words() {
@@ -204,8 +212,9 @@ fn a_comment_goes_after_the_text_and_links_back_to_its_words() {
 		"Sales grew fast this year.\nComments\nAnn on \u{201c}grew fast\u{201d}: Check this figure.\n"
 	);
 	let link = buffer.markers.iter().find(|m| m.mtype == MarkerType::Link).expect("comment link");
-	assert_eq!(link.reference, "#comment-1");
-	assert_eq!(ids["comment-1"], DocLen::of("Sales ").as_pos());
+	let comment = generated_id("comment-1");
+	assert_eq!(link.reference, format!("#{comment}"));
+	assert_eq!(ids[&comment], DocLen::of("Sales ").as_pos());
 }
 
 #[test]

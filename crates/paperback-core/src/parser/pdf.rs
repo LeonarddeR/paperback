@@ -10,7 +10,7 @@ use crate::{
 	parser::{
 		Parser,
 		layout::{
-			Line, PendingLink, RunningText, page_paragraphs, place_links, resolve_headings,
+			Line, PendingLink, RunningText, page_id, page_paragraphs, place_links, resolve_headings,
 			running::{self, PageEdges},
 			survey_running_text,
 		},
@@ -346,7 +346,7 @@ impl Parser for PdfParser {
 		for (((page_index, page), untagged), label) in pages {
 			let marker_position = buffer.end();
 			page_offsets.push(marker_position);
-			id_positions.insert(format!("page_{page_index}"), marker_position);
+			id_positions.insert(page_id(page_index), marker_position);
 			buffer.add_marker(
 				Marker::new(MarkerType::PageBreak, marker_position)
 					.with_text(format!("Page {}", page_index + 1))

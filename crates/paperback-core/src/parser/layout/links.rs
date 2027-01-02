@@ -1,8 +1,13 @@
-use crate::document::{DocLen, DocPos, DocumentBuffer, Marker, MarkerType};
+use crate::document::{DocLen, DocPos, DocumentBuffer, Marker, MarkerType, generated_id};
 
 pub(in crate::parser) struct PendingLink {
 	pub text: String,
 	pub reference: String,
+}
+
+/// The id of the start of a page, counted from zero.
+pub(in crate::parser) fn page_id(index: usize) -> String {
+	generated_id(format_args!("page_{index}"))
 }
 
 /// Searches from the previous link on, mirroring pdfium's order; a link whose text did not survive (a URL in a running header) places nothing.

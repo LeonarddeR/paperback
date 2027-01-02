@@ -10,7 +10,7 @@ use office_crypto::decrypt_from_file;
 
 use super::{persist::Presentation, pp95};
 use crate::{
-	document::{Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem},
+	document::{Document, DocumentBuffer, Marker, MarkerType, ParserContext, TocItem, generated_id},
 	parser::{
 		PasswordRequired,
 		util::{path::extract_title_from_path, slides::no_text_placeholder},
@@ -71,7 +71,7 @@ pub(super) fn parse_legacy_ppt(context: &ParserContext) -> Result<Document> {
 		let slide_number = index + 1;
 		let slide_start = buffer.end();
 		let label = format!("Slide {slide_number}");
-		id_positions.insert(format!("slide_{slide_number}"), slide_start);
+		id_positions.insert(generated_id(format_args!("slide_{slide_number}")), slide_start);
 		buffer.add_marker(Marker::new(MarkerType::PageBreak, slide_start).with_text(label.clone()));
 		if slide_text.is_empty() {
 			buffer.append(&no_text_placeholder());
@@ -358,7 +358,7 @@ mod tests {
 		parse_text_bytes_atom, parse_text_chars_atom,
 	};
 	use crate::{
-		document::ParserContext,
+		document::{ParserContext, generated_id},
 		parser::{PASSWORD_REQUIRED_ERROR_PREFIX, powerpoint::legacy::parse_legacy_ppt},
 		util::test_support::TempDir,
 	};
@@ -511,6 +511,7 @@ mod tests {
 		compound.flush().expect("flush");
 		let document = parse_legacy_ppt(&ParserContext::new(path)).expect("the 97 copy reads");
 		assert!(document.buffer.content.contains("The Peregrine Falcon"), "{}", document.buffer.content);
+		assert!(document.id_positions.contains_key(&generated_id("slide_1")));
 	}
 
 	/// Reading the stream from the front instead of following the persist directory picks up text from earlier saves.
