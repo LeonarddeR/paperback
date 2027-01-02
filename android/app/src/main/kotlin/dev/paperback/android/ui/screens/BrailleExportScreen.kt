@@ -225,6 +225,10 @@ internal fun BrailleExportForm(
 							problem = null
 							onEdit { it.copy(lines = typed) }
 						}
+						// TRANSLATORS: Checkbox for whether each page of the exported braille has its number at the end of its last line
+						CheckboxRow(t("Page numbers"), form.choices.hasPageNumbers) { checked ->
+							onEdit { it.copy(choices = it.choices.copy(hasPageNumbers = checked)) }
+						}
 					}
 					BrailleFormat.EBRAILLE -> {
 						val details = form.choices.details
@@ -246,7 +250,10 @@ internal fun BrailleExportForm(
 						Field(BrailleField.PRODUCER, t("Braille made by"), details.producer, isLast = true) { typed ->
 							editDetails { it.copy(producer = typed) }
 						}
-						WholeBookRow(details.isComplete) { whole -> editDetails { it.copy(isComplete = whole) } }
+						// TRANSLATORS: Checkbox on the screen for exporting to eBraille. Unchecked, the exported file says it holds only part of the book
+						CheckboxRow(t("This is the whole book"), details.isComplete) { whole ->
+							editDetails { it.copy(isComplete = whole) }
+						}
 					}
 				}
 				Button(
@@ -319,16 +326,15 @@ private fun FormField(
 }
 
 @Composable
-private fun WholeBookRow(isWhole: Boolean, onChange: (Boolean) -> Unit) {
+private fun CheckboxRow(label: String, isChecked: Boolean, onChange: (Boolean) -> Unit) {
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.toggleable(value = isWhole, onValueChange = onChange, role = Role.Checkbox)
+			.toggleable(value = isChecked, onValueChange = onChange, role = Role.Checkbox)
 			.padding(vertical = 12.dp),
 		verticalAlignment = Alignment.CenterVertically
 	) {
-		Checkbox(checked = isWhole, onCheckedChange = null)
-		// TRANSLATORS: Checkbox on the screen for exporting to eBraille. Unchecked, the exported file says it holds only part of the book
-		Text(t("This is the whole book"), modifier = Modifier.padding(start = 8.dp))
+		Checkbox(checked = isChecked, onCheckedChange = null)
+		Text(label, modifier = Modifier.padding(start = 8.dp))
 	}
 }

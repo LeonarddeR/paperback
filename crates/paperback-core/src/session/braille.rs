@@ -89,6 +89,7 @@ pub struct BrailleExportChoices {
 	pub table: String,
 	pub cells_per_line: u32,
 	pub lines_per_page: u32,
+	pub has_page_numbers: bool,
 	pub details: BookDetails,
 }
 
@@ -107,6 +108,7 @@ impl BrailleExportChoices {
 			table: chosen_six_dot_table(&self.table),
 			cells_per_line: size(self.cells_per_line),
 			lines_per_page: size(self.lines_per_page),
+			has_page_numbers: self.has_page_numbers,
 		}
 	}
 
@@ -196,6 +198,7 @@ impl ConfigManager {
 			table: table.to_owned(),
 			cells_per_line: size(brf.cells_per_line),
 			lines_per_page: size(brf.lines_per_page),
+			has_page_numbers: brf.has_page_numbers,
 			details: BookDetails {
 				title: session.title(),
 				author: session.author(),

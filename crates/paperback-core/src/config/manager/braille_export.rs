@@ -13,6 +13,7 @@ use crate::{
 const TABLE_KEY: &str = "export_braille_table";
 const CELLS_KEY: &str = "export_braille_cells_per_line";
 const LINES_KEY: &str = "export_braille_lines_per_page";
+const PAGE_NUMBERS_KEY: &str = "export_braille_page_numbers";
 const PRODUCER_KEY: &str = "export_ebraille_producer";
 
 /// From narrow pocket displays to the widest embossers.
@@ -32,6 +33,7 @@ impl ConfigManager {
 			table: self.last_export_table(),
 			cells_per_line: size(CELLS_KEY, DEFAULT_CELLS_PER_LINE, CELLS_PER_LINE),
 			lines_per_page: size(LINES_KEY, DEFAULT_LINES_PER_PAGE, LINES_PER_PAGE),
+			has_page_numbers: self.get_app_bool(PAGE_NUMBERS_KEY, true),
 		}
 	}
 
@@ -43,6 +45,7 @@ impl ConfigManager {
 		// A size too big to save is brought into range when it is read back.
 		self.set_app_int(CELLS_KEY, i32::try_from(options.cells_per_line).unwrap_or(i32::MAX));
 		self.set_app_int(LINES_KEY, i32::try_from(options.lines_per_page).unwrap_or(i32::MAX));
+		self.set_app_bool(PAGE_NUMBERS_KEY, options.has_page_numbers);
 	}
 
 	/// The table of the last export, if an eBraille book can name its code.
@@ -90,7 +93,8 @@ mod tests {
 	#[test]
 	fn the_next_export_starts_from_the_last_one() {
 		let mut config = ConfigManager::in_memory();
-		let options = BrfOptions { table: "fr-bfu-g2.ctb", cells_per_line: 32, lines_per_page: 28 };
+		let options =
+			BrfOptions { table: "fr-bfu-g2.ctb", cells_per_line: 32, lines_per_page: 28, has_page_numbers: false };
 		config.remember_brf_options(&options, true);
 		config.set_app_string("braille_table", "de-g2.ctb");
 		assert_eq!(config.last_brf_options(), options);

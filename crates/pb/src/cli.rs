@@ -36,6 +36,9 @@ pub struct Cli {
 	/// How many lines a page of braille holds, for --format brf; 0 doesn't divide the braille into pages
 	#[arg(long, value_name = "LINES", default_value_t = DEFAULT_LINES_PER_PAGE)]
 	pub lines_per_page: usize,
+	/// Leave out the number at the end of each page of braille, for --format brf
+	#[arg(long)]
+	pub no_page_numbers: bool,
 	/// The book's title, for --format ebraille, instead of the document's own
 	#[arg(long)]
 	pub title: Option<String>,
@@ -310,6 +313,8 @@ mod tests {
 		assert!(dated("October 2004").is_err());
 		let cli = parse(&["pb", "b.epub", "-f", "brf", "--cells-per-line", "0", "--lines-per-page", "28"]);
 		assert_eq!((cli.cells_per_line, cli.lines_per_page), (0, 28));
+		assert!(!cli.no_page_numbers);
+		assert!(parse(&["pb", "b.epub", "-f", "brf", "--no-page-numbers"]).no_page_numbers);
 	}
 
 	#[test]

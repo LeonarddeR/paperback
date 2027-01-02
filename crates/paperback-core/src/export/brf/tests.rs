@@ -30,7 +30,12 @@ fn from_text(text: &str) -> DocumentHandle {
 
 /// Uncontracted, so the tests read as their print does.
 fn options(cells_per_line: usize, lines_per_page: usize) -> BrfOptions {
-	BrfOptions { table: "en-ueb-g1.ctb", cells_per_line, lines_per_page }
+	BrfOptions { table: "en-ueb-g1.ctb", cells_per_line, lines_per_page, has_page_numbers: false }
+}
+
+fn numbered(doc: &DocumentHandle, cells_per_line: usize, lines_per_page: usize) -> String {
+	let options = BrfOptions { has_page_numbers: true, ..options(cells_per_line, lines_per_page) };
+	render(doc, &options).expect("braille").text.replace("\r\n", "\n")
 }
 
 fn brf(doc: &DocumentHandle, cells_per_line: usize, lines_per_page: usize) -> String {
@@ -117,6 +122,63 @@ fn headings_that_fill_a_page_still_go_on_to_the_next() {
 }
 
 #[test]
+fn a_page_has_its_number_at_the_end_of_its_last_line_beside_the_text() {
+	let doc = from_text("one two three four five six seven eight nine ten");
+	assert_eq!(
+		numbered(&doc, 20, 2),
+		"  ONE TWO THREE FOUR\nFIVE SIX SEVEN    #A\n\x0cEIGHT NINE TEN\n                  #B\n\x0c"
+	);
+}
+
+#[rstest]
+#[case::word_too_close(
+	"<p>one two three four five six seven</p>",
+	"  ONE TWO THREE\nFOUR FIVE SIX   #A\n\x0cSEVEN\n                #B\n\x0c"
+)]
+#[case::word_that_fits_a_whole_line(
+	"<p>a</p><p>bbbbbbbbbbbbbbb</p>",
+	"  A\n                #A\n\x0c  BBBBBBBBBBBBBBB\n                #B\n\x0c"
+)]
+#[case::separator(
+	"<p>a</p><p>b</p><hr><p>c</p>",
+	"  A\n  B             #A\n\x0c   333333333333\n                #B\n\x0c  C\n                #C\n\x0c"
+)]
+fn what_does_not_fit_beside_a_page_number_goes_on_the_next_page(#[case] html: &str, #[case] expected: &str) {
+	assert_eq!(numbered(&from_html(html), 18, 2), expected);
+}
+
+#[test]
+fn page_numbers_need_lines_and_pages() {
+	let doc = from_text("one two\nthree");
+	for (cells, lines) in [(0, 25), (20, 0), (20, 1)] {
+		assert_eq!(numbered(&doc, cells, lines), brf(&doc, cells, lines), "{cells} by {lines}");
+	}
+}
+
+#[test]
+fn every_page_is_numbered_and_no_line_is_too_long() {
+	let long = format!(
+		"<h1>{}</h1><p>{}</p><hr><ul><li>{}</li></ul>",
+		"title ".repeat(30),
+		"word wordy ".repeat(300),
+		"a".repeat(200)
+	);
+	for (width, height) in [(10, 5), (11, 2), (20, 6), (40, 25)] {
+		let text = numbered(&from_html(&long), width, height);
+		for (index, page) in text.trim_end_matches('\x0c').split('\x0c').enumerate() {
+			let lines: Vec<&str> = page.lines().collect();
+			assert_eq!(lines.len(), height, "{width} by {height}, page {index}");
+			assert!(lines.iter().all(|line| line.len() <= width), "{page}");
+			assert_eq!(lines[height - 1].len(), width, "{page}");
+			assert!(lines[height - 1].contains('#'), "{page}");
+		}
+		let letters = |text: &str| text.chars().filter(char::is_ascii_alphabetic).count();
+		let numbers: usize = (1..=text.matches('\x0c').count()).map(|page| page.to_string().len()).sum();
+		assert_eq!(letters(&text) - numbers, letters(&brf(&from_html(&long), width, 0)), "{width} by {height}");
+	}
+}
+
+#[test]
 fn with_no_line_length_each_paragraph_is_one_line_without_pages() {
 	let doc = from_html("<h1>top</h1><p>one two three four five six seven</p><hr><p>b</p>");
 	assert_eq!(brf(&doc, 0, 25), "TOP\nONE TWO THREE FOUR FIVE SIX SEVEN\n333333333333\nB\n");
@@ -142,7 +204,7 @@ fn every_character_comes_out_as_something_readable(#[case] text: &str, #[case] e
 /// French writes é as the full cell, which is also how an unknown character comes out.
 #[test]
 fn a_letter_written_as_the_full_cell_is_a_known_one() {
-	let options = BrfOptions { table: "fr-bfu-comp6.utb", ..BrfOptions::default() };
+	let options = BrfOptions { table: "fr-bfu-comp6.utb", ..options(40, 25) };
 	let brf = render(&from_text("\u{e9}t\u{e9} \u{2603}"), &options).expect("braille");
 	assert_eq!((brf.text.as_str(), brf.coverage.unknown_letters), ("  =T= =\r\n\x0c", 0));
 }

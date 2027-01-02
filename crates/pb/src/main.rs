@@ -462,7 +462,12 @@ impl<'a> Converter<'a> {
 }
 
 fn brf(cli: &Cli, doc: Document, table: &'static str, shown: &str) -> Result<String> {
-	let options = BrfOptions { table, cells_per_line: cli.cells_per_line, lines_per_page: cli.lines_per_page };
+	let options = BrfOptions {
+		table,
+		cells_per_line: cli.cells_per_line,
+		lines_per_page: cli.lines_per_page,
+		has_page_numbers: !cli.no_page_numbers,
+	};
 	let brf = brf::render(&DocumentHandle::new(doc), &options)
 		.with_context(|| format!("{shown} could not be written in braille"))?;
 	warn_of_wrong_table(brf.coverage, table, shown);

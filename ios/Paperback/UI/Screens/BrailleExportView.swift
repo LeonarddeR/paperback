@@ -89,6 +89,8 @@ struct BrailleExportView: View {
 			sizeRow(t("Cells per line"), choices.cellsPerLine, in: cellsPerLineRange)
 			// TRANSLATORS: Label for how many lines of braille fit on a page, when exporting a document to braille
 			sizeRow(t("Lines per page"), choices.linesPerPage, in: linesPerPageRange)
+			// TRANSLATORS: Checkbox for whether each page of the exported braille has its number at the end of its last line
+			Toggle(t("Page numbers"), isOn: choices.hasPageNumbers)
 		}
 	}
 

@@ -8,6 +8,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -44,7 +46,7 @@ class BrailleExportFormTest {
 			DocumentSession(NoHandle),
 			"mill",
 			TABLES,
-			BrailleExportChoices("en-ueb-g2.ctb", 40u, 25u, BookDetails("The Mill", "A. Miller", "", "", true))
+			BrailleExportChoices("en-ueb-g2.ctb", 40u, 25u, true, BookDetails("The Mill", "A. Miller", "", "", true))
 		)
 	)
 
@@ -70,6 +72,13 @@ class BrailleExportFormTest {
 		compose.onNodeWithText("Cells per line").performTextReplacement("32")
 		compose.onNodeWithText("Cells per line").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Error))
 		assertEquals("32", form.cells)
+	}
+
+	@Test
+	fun pageNumbersCanBeLeftOut() {
+		show()
+		compose.onNodeWithText("Page numbers").performScrollTo().assertIsOn().performClick().assertIsOff()
+		assertFalse(form.choices.hasPageNumbers)
 	}
 
 	@Test

@@ -41,6 +41,10 @@ pub fn show_export_braille_dialog(
 	let cells = spin(&t("&Cells per line:"), CELLS_PER_LINE, last.cells_per_line);
 	// TRANSLATORS: Label for how many lines of braille fit on a page, when exporting a document to braille
 	let lines = spin(&t("&Lines per page:"), LINES_PER_PAGE, last.lines_per_page);
+	// TRANSLATORS: Checkbox for whether each page of the exported braille has its number at the end of its last line
+	let page_numbers = CheckBox::builder(&dialog).with_label(&t("Page &numbers")).build();
+	page_numbers.set_value(last.has_page_numbers);
+	content_sizer.add(&page_numbers, 0, SizerFlag::Expand | SizerFlag::All, padding);
 	// TRANSLATORS: Label for the button that continues to the save dialog
 	let (ok_button, cancel_button) = build_ok_cancel_buttons(&dialog, &t("Export"));
 	add_ok_cancel_footer(content_sizer, ok_button, cancel_button);
@@ -64,6 +68,7 @@ pub fn show_export_braille_dialog(
 			.map_or(last.table, |table| table.file_name()),
 		cells_per_line: size(cells, CELLS_PER_LINE),
 		lines_per_page: size(lines, LINES_PER_PAGE),
+		has_page_numbers: page_numbers.get_value(),
 	};
 	config.lock().unwrap().remember_brf_options(&options, asks_table);
 	Some(options)

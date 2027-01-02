@@ -22,7 +22,7 @@ private fun form(format: BrailleFormat) = BrailleForm(
 	session = DocumentSession(NoHandle),
 	documentName = "mill",
 	tables = tables,
-	choices = BrailleExportChoices("en-ueb-g1.ctb", 40u, 25u, BookDetails("The Mill", "", "", "", true))
+	choices = BrailleExportChoices("en-ueb-g1.ctb", 40u, 25u, true, BookDetails("The Mill", "", "", "", true))
 )
 
 class BrailleExporterTest {

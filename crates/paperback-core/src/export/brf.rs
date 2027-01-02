@@ -23,11 +23,18 @@ pub struct BrfOptions {
 	pub cells_per_line: usize,
 	/// 0 is one page of any length.
 	pub lines_per_page: usize,
+	/// Whether each page has its number, which takes lines and pages to put it on.
+	pub has_page_numbers: bool,
 }
 
 impl Default for BrfOptions {
 	fn default() -> Self {
-		Self { table: DEFAULT_TABLE, cells_per_line: DEFAULT_CELLS_PER_LINE, lines_per_page: DEFAULT_LINES_PER_PAGE }
+		Self {
+			table: DEFAULT_TABLE,
+			cells_per_line: DEFAULT_CELLS_PER_LINE,
+			lines_per_page: DEFAULT_LINES_PER_PAGE,
+			has_page_numbers: true,
+		}
 	}
 }
 
@@ -49,7 +56,13 @@ pub fn render(doc: &DocumentHandle, options: &BrfOptions) -> Result<Brf> {
 		.into_par_iter()
 		.map(|line| Block { cells: transcriber.transcribe(line.text, line.spacing, &line.emphasis), ..line.block })
 		.collect();
-	let text = pages::write(&blocks, options.cells_per_line, options.lines_per_page);
+	// A braille book keeps its own braille, so its pages are numbered as its code does and not as the last one exported with.
+	let own = doc.document().braille_source.as_ref().and_then(|source| source.table);
+	let own = own.and_then(|table| Transcriber::new(table, "").ok());
+	let number =
+		|page: usize| own.as_ref().unwrap_or(&transcriber).transcribe(&page.to_string(), Spacing::Collapsed, &[]);
+	let number: Option<&dyn Fn(usize) -> String> = if options.has_page_numbers { Some(&number) } else { None };
+	let text = pages::write(&blocks, options.cells_per_line, options.lines_per_page, number);
 	Ok(Brf { text, coverage: transcriber.coverage(&buffer.content) })
 }
 

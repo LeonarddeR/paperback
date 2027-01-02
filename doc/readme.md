@@ -329,7 +329,7 @@ If a file changes while you have it open, Paperback reads it again and keeps you
 
 `Ctrl+E` exports the document as plain text. File > Export also has HTML and Markdown, which keep headings, links, and lists. Tools > Export Selection exports only the text you've selected, in any of the three.
 
-File > Export > Export to Braille makes a BRF file, for an embosser or a braille display. Choose the braille code, how many cells fit on a line, and how many lines fit on a page. Next time, Paperback starts from what you chose last. If the code has no braille for many of the document's letters, as when you export a Russian book in an English code, Paperback asks before it exports. Braille books keep the braille they came in, so for those you only choose the page size.
+File > Export > Export to Braille makes a BRF file, for an embosser or a braille display. Choose the braille code, how many cells fit on a line, how many lines fit on a page, and whether pages are numbered. The number goes at the end of a page's last line. Next time, Paperback starts from what you chose last. If the code has no braille for many of the document's letters, as when you export a Russian book in an English code, Paperback asks before it exports. Braille books keep the braille they came in, so for those you only choose the page size and numbers.
 
 File > Export > Export to eBraille makes an eBraille book, which also has the document's headings, links, tables, and page numbers, and leaves the page size to whatever you read it on. An eBraille book has to say what it is, so you're asked for its title, its author, its copyright year, and who is making the braille. Paperback fills in what the document says, and remembers who made the last one. If you're exporting only part of a book, uncheck "This is the whole book". If the braille book you're exporting already says which code it's in, you aren't asked for one.
 
@@ -676,6 +676,7 @@ These are the options you're most likely to want, and `pb --help` has the rest:
 * `--layout`: How to read PDF pages: `automatic`, `columns`, `lines`, or `drawn-lines`.
 * `--braille-table`: The braille table to use, if you don't want Unified English Braille grade 2. `pb --list-braille-tables` lists them.
 * `--cells-per-line` and `--lines-per-page`: The size of a page of braille, which is 40 by 25 unless you change it. `--cells-per-line 0` puts each paragraph on one line, for a braille display that wraps lines itself.
+* `--no-page-numbers`: Leaves out the number at the end of each page of braille.
 * `--title` and `--author`: What an eBraille book is called and who wrote it, if the document doesn't say or has it wrong.
 * `--incomplete`: Say that an eBraille book holds only part of the original.
 * `--metadata`: Show the title, author, and so on.
