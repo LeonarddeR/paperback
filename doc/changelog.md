@@ -36,7 +36,7 @@
 * On Windows, 32-bit SAPI 5 voices are listed with the others under SAPI 5. Each voice's name says whether it's 32-bit or 64-bit, and a check box hides the 32-bit voices that also have a 64-bit version.
 
 #### Braille
-* Export to Braille, in File > Export, and in Export on iOS and Android, makes a BRF file for an embosser or a braille display. You choose the braille code, the size of the page, and whether pages are numbered.
+* Export to Braille, in File > Export, and in More options on iOS and Android, makes a BRF file for an embosser or a braille display. You choose the braille code, the size of the page, and whether pages are numbered.
 * Export to eBraille, in the same places, makes an eBraille book with the document's headings, links, tables, and page numbers.
 * English braille books open in the code they're written in, EBAE or UEB. If Paperback gets one wrong, choose its code in View > Braille Code.
 * Bold, italic, and underlining in braille books are shown, and kept in HTML and Markdown exports.

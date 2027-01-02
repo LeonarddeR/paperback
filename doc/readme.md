@@ -84,7 +84,7 @@ Paperback stops at the last one of each. If you'd like it to start again from th
 * `Ctrl+G` (`Cmd+L` on macOS) goes to a line.
 * `Ctrl+Shift+G` (`Cmd+Shift+L` on macOS) goes to a percentage.
 
-Page numbers come from the document, so plenty of ebooks don't have any.
+Plenty of ebooks don't have pages at all. Where a book numbers its own pages, usually as the printed book does, Paperback uses those numbers, and you can type one like `xii`. Otherwise it counts the pages from 1. Type `+5` or `-5` to move that many pages from the one you're on.
 
 ### Find
 
@@ -409,13 +409,13 @@ This menu has everything else:
 * Versions lists the versions of a book that has more than one.
 * Elements lists the document's headings or links, and any lists an EPUB has of its own, such as its illustrations or maps.
 * Find works as it does on a computer. After a search in Listen, you can also move by matches on the reading bar. Paperback stops after reading a match, unless you turn off "Stop reading after search matches" in Settings.
-* Go To jumps to a line, page, or percentage.
+* Go To jumps to a line, page, or percentage. Pages are counted from 1 here, even in a book that numbers its own.
 * Recent Documents lists everything you've opened. If you've moved a file, use Locate to find it again.
 * Document Info has the title, the author, your progress, and word counts.
 * Export saves the document as plain text, HTML, Markdown, braille, or eBraille. The two braille formats ask the same questions as [on a computer](#exporting), and Search helps you find a braille code in the list.
 * Sleep Timer stops reading after the time you choose. Open it again to see how long is left, or to cancel it.
 * Speech for This Book, on iOS, gives this book its own voice, rate, or pitch.
-* Reopen with Encoding, on Android, fixes text files with the wrong letters.
+* Reopen with Encoding fixes text files with the wrong letters.
 
 To close every document on iOS, long-press any tab. On Android, Close All is in this menu.
 
